@@ -59,7 +59,9 @@ DEFAULT_DEVICE = {
     "name": "Nouvel appareil",
     "albums": [],
     "interval": 10,        # secondes par photo
-    "order": "random",     # random, oldest, newest, albums = album par album (albums au hasard, nom affiché)
+    "order": "random",     # ordre des photos : random, oldest, newest
+    "byAlbum": False,      # album par album (albums tirés au hasard) — si plusieurs albums
+    "showAlbumName": True, # nom de l'album affiché — si plusieurs albums
     "font": "system",      # system, serif, rounded, mono, condensed, script
     "textSize": "m",       # s, m, l, xl
     "layout": "classic",   # classic, mirror, top, center, minimal
@@ -571,6 +573,8 @@ class Handler(BaseHTTPRequestHandler):
                             dev["order"] = "random" if d["shuffle"] else "oldest"
                         if isinstance(dev["videoSound"], bool):
                             dev["videoSound"] = "on" if dev["videoSound"] else "tap"
+                        if dev["order"] == "albums":
+                            dev.update(order="oldest", byAlbum=True)
                         dev.update(id=did, lastSeen=ls, online=(now - ls) < 150, status=status.get(did))
                         devs.append(dev)
                     devs.sort(key=lambda d: d.get("created", 0))
@@ -838,7 +842,7 @@ class Handler(BaseHTTPRequestHandler):
                     elif k == "videoSound":
                         v = v if v in ("muted", "tap", "on") else "tap"
                     elif k == "order":
-                        v = v if v in ("random", "oldest", "newest", "albums") else "random"
+                        v = v if v in ("random", "oldest", "newest") else "random"
                     elif k == "textSize":
                         v = v if v in ("s", "m", "l", "xl") else "m"
                     elif k == "layout":
@@ -942,6 +946,8 @@ class Handler(BaseHTTPRequestHandler):
         cfg.update(dev)
         if "order" not in dev and "shuffle" in dev:  # anciens réglages
             cfg["order"] = "random" if dev["shuffle"] else "oldest"
+        if cfg["order"] == "albums":  # ancien réglage
+            cfg.update(order="oldest", byAlbum=True)
         if isinstance(cfg["videoSound"], bool):  # anciens réglages
             cfg["videoSound"] = "on" if cfg["videoSound"] else "tap"
         for k in ("ua", "screen", "viewport", "dpr", "lastSeen", "created", "shuffle"):
@@ -955,12 +961,11 @@ class Handler(BaseHTTPRequestHandler):
                         continue
                     items.append({"url": it["url"], "type": it["type"], "album": name, "date": it.get("date"),
                                   "place": it.get("place"), "by": it.get("by"), "caption": it.get("caption")})
-        if cfg["order"] in ("oldest", "newest", "albums"):  # par date de prise de vue (sans date : à la fin)
+        if cfg["order"] in ("oldest", "newest"):  # par date de prise de vue (sans date : à la fin)
             dated = sorted((i for i in items if i["date"]), key=lambda i: i["date"], reverse=cfg["order"] == "newest")
             items = dated + [i for i in items if not i["date"]]
-            if cfg["order"] == "albums":  # regroupées par album (le cadre tire les albums au hasard)
-                rank = {n: k for k, n in enumerate(cfg["albums"])}
-                items.sort(key=lambda i: rank.get(i["album"], 0))
+        # plusieurs albums réellement présents ? (sinon « album par album » et le nom n'ont pas de sens)
+        cfg["multiAlbum"] = len({i["album"] for i in items}) > 1
         payload = {"config": cfg, "items": items}
         payload["version"] = hashlib.md5(json.dumps(payload, sort_keys=True).encode()).hexdigest()
         payload["weather"] = get_weather(cfg["weather"]) if cfg.get("weather") else None

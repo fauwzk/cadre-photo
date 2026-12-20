@@ -81,6 +81,7 @@
   .opts .ticks { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; padding-top: 2px; }
   .opts .ticks .sub { margin-left: 26px; }
   .opts .ticks .sub:has(input:disabled) { opacity: .45; }
+  .opts .ticks .off { opacity: .45; }
   @media (max-width: 520px) { .opts { grid-template-columns: minmax(0, 1fr); } }
   .opts label.inline { flex-direction: row; align-items: center; gap: 8px; color: var(--ink); font-size: 14px; }
   .dev .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; border-top: 1px solid var(--line); padding-top: 14px; }
@@ -537,8 +538,7 @@ async function loadDevices() {
         <label>Ordre des photos<select name="order">
           <option value="random" ${d.order === 'random' ? 'selected' : ''}>Aléatoire</option>
           <option value="oldest" ${d.order === 'oldest' ? 'selected' : ''}>Plus anciennes d’abord</option>
-          <option value="newest" ${d.order === 'newest' ? 'selected' : ''}>Plus récentes d’abord</option>
-          <option value="albums" ${d.order === 'albums' ? 'selected' : ''}>Album par album</option></select></label>
+          <option value="newest" ${d.order === 'newest' ? 'selected' : ''}>Plus récentes d’abord</option></select></label>
         <label>Son des vidéos<select name="videoSound">
           <option value="tap" ${d.videoSound === 'tap' ? 'selected' : ''}>En touchant l’écran</option>
           <option value="muted" ${d.videoSound === 'muted' ? 'selected' : ''}>Toujours coupé</option>
@@ -556,6 +556,9 @@ async function loadDevices() {
             ['landscape2', 'Paysage, sens inverse'], ['portrait', 'Portrait'], ['portrait2', 'Portrait, sens inverse']].map(([v, l]) =>
             `<option value="${v}" ${(d.orientation || 'auto') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <div class="ticks">
+          <label class="inline multi"><input type="checkbox" name="byAlbum" ${d.byAlbum ? 'checked' : ''}> Album par album (albums tirés au hasard)</label>
+          <label class="inline multi"><input type="checkbox" name="showAlbumName" ${d.showAlbumName !== false ? 'checked' : ''}> Afficher le nom de l’album</label>
+          <span class="muted multi-hint" style="font-size:12px">Ces deux options servent quand plusieurs albums sont cochés.</span>
           <label class="inline"><input type="checkbox" name="showVideos" ${d.showVideos !== false ? 'checked' : ''}> Afficher les vidéos</label>
           <label class="inline"><input type="checkbox" name="showCaption" ${d.showCaption ? 'checked' : ''}> Afficher la date et le lieu des photos</label>
         </div>
@@ -604,6 +607,14 @@ async function loadDevices() {
     </form>`).join('');
 
   box.querySelectorAll('form.dev').forEach(f => {
+    // « album par album » et nom d'album : grisés tant qu'un seul album est coché
+    const multi = () => {
+      const n = f.querySelectorAll('[name=album]:checked').length;
+      f.querySelectorAll('.multi input').forEach(i => i.disabled = n < 2);
+      f.querySelectorAll('.multi').forEach(l => l.classList.toggle('off', n < 2));
+      $('.multi-hint', f).style.display = n < 2 ? '' : 'none';
+    };
+    f.querySelectorAll('[name=album]').forEach(i => i.addEventListener('change', multi)); multi();
     const notif = () => {
       const on = $('[name=notifyNew]', f).checked || $('[name=notifySettings]', f).checked, snd = on && $('[name=notifySound]', f).checked;
       f.querySelectorAll('.notifopt').forEach(el => el.style.display = on ? '' : 'none');
@@ -625,7 +636,7 @@ async function loadDevices() {
       try {
         const r = await api('PUT', '/api/devices/' + f.dataset.id, {
           name: fd.get('name'), albums: fd.getAll('album'), interval: Math.max(3, Math.min(86400, Math.round(+fd.get('ivalue') * +fd.get('iunit')))),
-          fit: fd.get('fit'), order: fd.get('order'), font: fd.get('font'), textSize: fd.get('textSize'), layout: fd.get('layout'), orientation: fd.get('orientation'), showVideos: fd.has('showVideos'), showCaption: fd.has('showCaption'),
+          fit: fd.get('fit'), order: fd.get('order'), byAlbum: $('[name=byAlbum]', f).checked, showAlbumName: $('[name=showAlbumName]', f).checked, font: fd.get('font'), textSize: fd.get('textSize'), layout: fd.get('layout'), orientation: fd.get('orientation'), showVideos: fd.has('showVideos'), showCaption: fd.has('showCaption'),
           videoSound: fd.get('videoSound'), notifyNew: fd.has('notifyNew'), notifySound: $('[name=notifySound]', f).checked,
           notifySettings: fd.has('notifySettings'), notifyTone: $('[name=notifyTone]', f).value, notifyVolume: +$('[name=notifyVolume]', f).value, notifyDuration: +fd.get('notifyDuration'), showClock: fd.has('showClock'), weatherPlace: fd.get('weatherPlace'),
           nightEnabled: fd.has('nightEnabled'), sleepStart: fd.get('sleepStart'), sleepEnd: fd.get('sleepEnd'),

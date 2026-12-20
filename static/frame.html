@@ -243,7 +243,7 @@
       cl.toggle('cover', config.fit === 'cover');
       cl.toggle('showclock', !!config.showClock);
       cl.toggle('nocaption', !config.showCaption);
-      cl.toggle('showalbum', config.order === 'albums');
+      cl.toggle('showalbum', !!(config.multiAlbum && config.showAlbumName !== false));
       ['serif', 'rounded', 'mono', 'condensed', 'script'].forEach(function (f) { cl.toggle('font-' + f, config.font === f); });
       applyOrientation();
       updateNightBtn();
@@ -275,20 +275,21 @@
   function buildOrder(keepCurrent) {
     var cur = order[pos];
     order = items.map(function (it) { return it.url; });
-    if (config && (config.order === 'random' || (!config.order && config.shuffle))) shuffle(order);
-    else if (config && config.order === 'albums') { // albums tirés au hasard, photos de chacun dans l'ordre
+    var random = config && (config.order === 'random' || (!config.order && config.shuffle));
+    if (config && config.byAlbum && config.multiAlbum) { // albums tirés au hasard, photos de chacun selon l'ordre choisi
       var groups = {}, names = [];
       items.forEach(function (it) {
         if (!groups[it.album]) { groups[it.album] = []; names.push(it.album); }
         groups[it.album].push(it.url);
       });
+      if (random) names.forEach(function (n) { shuffle(groups[n]); });
       shuffle(names);
       if (cur && names.length > 1 && !keepCurrent) { // ne pas recommencer par l'album qu'on vient de voir
         var last = (itemFor(cur) || {}).album;
         if (names[0] === last) names.push(names.shift());
       }
       order = [].concat.apply([], names.map(function (n) { return groups[n]; }));
-    }
+    } else if (random) shuffle(order);
     pos = keepCurrent && cur ? order.indexOf(cur) : -1;
   }
 
@@ -320,12 +321,34 @@
     if (sound && config.notifySound !== false && !nightMode) chime();
   }
 
-  function unlockAudio() { // les navigateurs n'autorisent le son qu'après un premier appui sur l'écran
+  function unlockAudio() { // les navigateurs n'autorisent souvent le son qu'après un premier appui sur l'écran
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     if (!audio) audio = new AC();
-    if (audio.state === 'suspended') audio.resume();
+    if (audio.state === 'suspended' && audio.resume) audio.resume().catch(function () {});
+    try { // iOS : un son vide joué pendant l'appui débloque le son pour la suite
+      var b = audio.createBuffer(1, 1, 22050), src = audio.createBufferSource();
+      src.buffer = b; src.connect(audio.destination); src.start(0);
+    } catch (e) {}
+    if (audio.state === 'running') { // son débloqué : on rend le son à une vidéo en mode « dès le début »
+      var v = currentVideo();
+      if (v && v.muted && soundMode() === 'on') v.muted = false;
+    }
   }
+  // dès le chargement : certains navigateurs l'autorisent directement (Android avec le cadre sur l'écran d'accueil,
+  // Firefox/Chrome si le site est autorisé) ; sinon le premier appui ou la première touche suffit.
+  ['touchend', 'pointerdown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, unlockAudio, true); });
+  function soundNeeded() {
+    return config && ((config.notifySound !== false && (config.notifyNew !== false || config.notifySettings !== false)) ||
+      soundMode() !== 'muted');
+  }
+  setTimeout(function () {
+    if (PREVIEW) return;
+    unlockAudio();
+    setTimeout(function () {
+      if (audio && audio.state !== 'running' && soundNeeded()) flashSound('🔈 Touchez l’écran pour activer le son', 8000);
+    }, 800);
+  }, 2500);
   var TONES = { // [fréquence, début (s), durée (s)] ; forme d'onde
     chime: { wave: 'sine', notes: [[880, 0, .6], [1318.5, .16, .7]] },
     bell: { wave: 'sine', notes: [[1046.5, 0, 1.6], [2093, 0, .9], [3136, 0, .5]] },
@@ -353,10 +376,10 @@
     var v = config && config.videoSound;
     return v === true || v === 'on' ? 'on' : v === 'muted' ? 'muted' : 'tap';
   }
-  function flashSound(text) {
+  function flashSound(text, ms) {
     $('sound').textContent = text; $('sound').classList.add('show');
     clearTimeout(soundT);
-    soundT = setTimeout(function () { $('sound').classList.remove('show'); }, 3000);
+    soundT = setTimeout(function () { $('sound').classList.remove('show'); }, ms || 3000);
   }
   function currentVideo() {
     var m = layers[front].firstChild;

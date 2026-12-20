@@ -86,10 +86,13 @@ et **Afficher les vidéos** (décochez pour n'afficher que les photos de ses alb
 
 **Nouvelles photos** : quand des photos ou vidéos arrivent dans les albums d'un appareil (envoi, nouvel album coché,
 synchro iCloud), le cadre affiche un petit message, joue un léger son, puis les montre en premier. Les deux se désactivent
-par appareil. Le son n'est joué qu'après un premier appui sur l'écran du cadre (règle des navigateurs), et jamais en mode nuit.
+par appareil. Le cadre essaie d'activer le son dès le chargement. Quand le navigateur l'interdit (iPhone/iPad : toujours), un message
+demande de toucher l'écran une fois. Pour l'avoir sans toucher : sur Android, ajoutez le cadre à l'écran d'accueil depuis
+Chrome ; sur PC avec Firefox, cadenas de l'adresse → Lecture automatique → « Autoriser l'audio et la vidéo ».
+Jamais de son en mode nuit.
 
-**Ordre « Album par album »** : les albums de l'appareil passent l'un après l'autre, tirés au hasard, avec les photos de chacun
-dans l'ordre chronologique ; le nom de l'album s'affiche en haut à gauche.
+**Ordre des photos** : aléatoire, plus anciennes ou plus récentes d'abord. Avec plusieurs albums cochés, deux cases
+s'activent : **Album par album** (les albums passent l'un après l'autre, tirés au hasard) et **Afficher le nom de l'album**.
 
 **Police** : moderne, classique, arrondie, étroite, machine à écrire ou manuscrite (polices de l'appareil : le rendu varie un peu
 entre iPhone et Android).
