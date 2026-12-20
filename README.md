@@ -83,6 +83,12 @@ Installez Python 3, puis double-cliquez sur `demarrer.bat`. Au premier lancement
 
 Pour chaque appareil : **ordre des photos** (aléatoire, chronologique ou plus récentes d'abord, d'après la date de prise de vue)
 et **Afficher les vidéos** (décochez pour n'afficher que les photos de ses albums).
+
+**Nouvelles photos** : quand des photos ou vidéos arrivent dans les albums d'un appareil (envoi, nouvel album coché,
+synchro iCloud), le cadre affiche un petit message, joue un léger son, puis les montre en premier. Les deux se désactivent
+par appareil. Le son n'est joué qu'après un premier appui sur l'écran du cadre (règle des navigateurs), et jamais en mode nuit.
+
+**Son des vidéos** : « Coupé, activé en touchant l'écran » (par défaut), « Toujours coupé » ou « Activé dès le début ».
 Chaque appareil apparaît dans l'onglet **Appareils** dès sa première connexion. Il garde son identité grâce à son adresse
 `…/frame?id=…`, au stockage du navigateur et à un cookie. On y règle :
 - les **albums affichés** ;

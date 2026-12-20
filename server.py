@@ -65,7 +65,9 @@ DEFAULT_DEVICE = {
     "showClock": False,    # heure + date de l'appareil
     "showCaption": True,   # date et lieu de chaque photo
     "weatherPlace": "",    # ville pour la météo (vide = pas de météo)
-    "videoSound": False,
+    "videoSound": "tap",   # muted = jamais de son, tap = son en touchant l'écran, on = son dès le début
+    "notifyNew": True,     # pop-up quand des photos arrivent
+    "notifySound": True,   # petit son avec le pop-up
     "sleepStart": "",      # début du mode nuit, ex. "22:00"
     "sleepEnd": "",        # fin du mode nuit, ex. "07:00"
     "nightMode": "black",  # black = écran noir, clock = horloge seule, dim = photos assombries
@@ -555,6 +557,8 @@ class Handler(BaseHTTPRequestHandler):
                         dev.update(d)
                         if "order" not in d and "shuffle" in d:  # anciens réglages
                             dev["order"] = "random" if d["shuffle"] else "oldest"
+                        if isinstance(dev["videoSound"], bool):
+                            dev["videoSound"] = "on" if dev["videoSound"] else "tap"
                         dev.update(id=did, lastSeen=ls, online=(now - ls) < 150)
                         devs.append(dev)
                     devs.sort(key=lambda d: d.get("created", 0))
@@ -806,6 +810,8 @@ class Handler(BaseHTTPRequestHandler):
                         v = max(3, min(86400, int(v or 10)))  # 3 s à 1 jour
                     elif k == "albums":
                         v = [safe_name(a) for a in v if safe_name(a)]
+                    elif k == "videoSound":
+                        v = v if v in ("muted", "tap", "on") else "tap"
                     elif k == "order":
                         v = v if v in ("random", "oldest", "newest") else "random"
                     elif k == "nightMode":
@@ -887,6 +893,8 @@ class Handler(BaseHTTPRequestHandler):
         cfg.update(dev)
         if "order" not in dev and "shuffle" in dev:  # anciens réglages
             cfg["order"] = "random" if dev["shuffle"] else "oldest"
+        if isinstance(cfg["videoSound"], bool):  # anciens réglages
+            cfg["videoSound"] = "on" if cfg["videoSound"] else "tap"
         for k in ("ua", "screen", "viewport", "dpr", "lastSeen", "created", "shuffle"):
             cfg.pop(k, None)
         albums = {a["name"]: a for a in list_albums()}
@@ -896,7 +904,7 @@ class Handler(BaseHTTPRequestHandler):
                 for it in albums[name]["items"]:
                     if it["type"] == "video" and not cfg["showVideos"]:
                         continue
-                    items.append({"url": it["url"], "type": it["type"], "date": it.get("date"),
+                    items.append({"url": it["url"], "type": it["type"], "album": name, "date": it.get("date"),
                                   "place": it.get("place"), "by": it.get("by"), "caption": it.get("caption")})
         if cfg["order"] in ("oldest", "newest"):  # par date de prise de vue (sans date : à la fin)
             dated = sorted((i for i in items if i["date"]), key=lambda i: i["date"], reverse=cfg["order"] == "newest")

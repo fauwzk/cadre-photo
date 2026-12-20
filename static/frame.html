@@ -62,6 +62,16 @@
   #offline { position: fixed; top: calc(10px + env(safe-area-inset-top)); right: 12px; z-index: 4; width: 10px; height: 10px;
     border-radius: 50%; background: #d33; display: none; }
   body.offline #offline { display: block; }
+  /* nouveautés */
+  #news { position: fixed; top: calc(16px + env(safe-area-inset-top)); left: 50%; z-index: 7; max-width: 86vw;
+    background: rgba(20,20,20,.82); color: #fff; border-radius: 16px; padding: 12px 20px; font-size: 3.4vmin; line-height: 1.35;
+    box-shadow: 0 6px 30px rgba(0,0,0,.45); text-align: center; pointer-events: none; opacity: 0;
+    -webkit-transform: translate(-50%, -30px); transform: translate(-50%, -30px); transition: opacity .4s, transform .4s; }
+  #news.show { opacity: 1; -webkit-transform: translate(-50%, 0); transform: translate(-50%, 0); }
+  #news small { display: block; color: #ccc; font-size: .8em; }
+  #sound { position: fixed; top: calc(14px + env(safe-area-inset-top)); left: 14px; z-index: 6; background: rgba(0,0,0,.55);
+    color: #fff; border-radius: 20px; padding: 6px 12px; font-size: 3vmin; pointer-events: none; opacity: 0; transition: opacity .4s; }
+  #sound.show { opacity: 1; }
 </style>
 </head>
 <body>
@@ -75,6 +85,8 @@
 </div>
 <div id="offline" title="Serveur injoignable"></div>
 <div id="night"><div id="nTime"></div><div id="nInfo"></div></div>
+<div id="news"></div>
+<div id="sound"></div>
 <div id="overlay">
   <div class="info"><span id="devName"></span><br><small id="devInfo"></small></div>
   <button id="bPrev" aria-label="Précédent">◀</button>
@@ -98,6 +110,7 @@
   var deviceId = null, config = null, items = [], version = null, weather = null;
   var reloadSeen = null;
   var order = [], pos = -1, timer = null, busy = false, nightMode = '', history = [];
+  var known = null, newsT = null, soundT = null, audio = null;
 
   function $(id) { return document.getElementById(id); }
   function pad(n) { return ('0' + n).slice(-2); }
@@ -148,6 +161,9 @@
       version = p.version;
       var wasEmpty = !items.length;
       config = p.config;
+      var fresh = known ? p.items.filter(function (it) { return !known[it.url]; }) : [];
+      known = {};
+      p.items.forEach(function (it) { known[it.url] = 1; });
       items = p.items;
       var cl = document.body.classList;
       cl.toggle('cover', config.fit === 'cover');
@@ -155,6 +171,7 @@
       cl.toggle('nocaption', !config.showCaption);
       $('devName').textContent = config.name;
       buildOrder(true);
+      if (fresh.length && config.notifyNew !== false) announce(fresh);
       tick();
       refreshCaption();
       if (!items.length) { clearLayers(); showMsg(); }
@@ -175,6 +192,62 @@
       }
     }
     pos = keepCurrent && cur ? order.indexOf(cur) : -1;
+  }
+
+  // ---------- nouveautés : pop-up, petit son, et affichage en priorité
+  function announce(fresh) {
+    var photos = fresh.filter(function (it) { return it.type !== 'video'; }).length, videos = fresh.length - photos;
+    var parts = [];
+    if (photos) parts.push(photos + (photos > 1 ? ' nouvelles photos' : ' nouvelle photo'));
+    if (videos) parts.push(videos + (videos > 1 ? ' nouvelles vidéos' : ' nouvelle vidéo'));
+    var albums = [];
+    fresh.forEach(function (it) { if (it.album && albums.indexOf(it.album) < 0) albums.push(it.album); });
+    var by = fresh[0].by && fresh.every(function (it) { return it.by === fresh[0].by; }) ? ' · ajoutée' + (fresh.length > 1 ? 's' : '') + ' par ' + fresh[0].by : '';
+    $('news').innerHTML = '📷 ' + escapeHtml(parts.join(' et ')) +
+      '<small>' + escapeHtml(albums.map(function (a) { return '« ' + a + ' »'; }).join(', ') + by) + '</small>';
+    $('news').classList.add('show');
+    clearTimeout(newsT);
+    newsT = setTimeout(function () { $('news').classList.remove('show'); }, 8000);
+    if (config.notifySound !== false && !nightMode) chime();
+    // les nouveautés passent juste après la photo en cours
+    var urls = fresh.map(function (it) { return it.url; });
+    order = order.filter(function (u) { return urls.indexOf(u) < 0; });
+    Array.prototype.splice.apply(order, [pos + 1, 0].concat(urls));
+  }
+
+  function unlockAudio() { // les navigateurs n'autorisent le son qu'après un premier appui sur l'écran
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!audio) audio = new AC();
+    if (audio.state === 'suspended') audio.resume();
+  }
+  function chime() {
+    if (!audio || audio.state !== 'running') return;
+    var t = audio.currentTime;
+    [[880, 0], [1318.5, 0.16]].forEach(function (n) {
+      var o = audio.createOscillator(), g = audio.createGain();
+      o.type = 'sine'; o.frequency.value = n[0];
+      g.gain.setValueAtTime(0.0001, t + n[1]);
+      g.gain.exponentialRampToValueAtTime(0.25, t + n[1] + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + n[1] + 0.6);
+      o.connect(g); g.connect(audio.destination);
+      o.start(t + n[1]); o.stop(t + n[1] + 0.65);
+    });
+  }
+
+  // ---------- son des vidéos : « muted » = jamais, « tap » = au toucher, « on » = dès le début
+  function soundMode() {
+    var v = config && config.videoSound;
+    return v === true || v === 'on' ? 'on' : v === 'muted' ? 'muted' : 'tap';
+  }
+  function flashSound(text) {
+    $('sound').textContent = text; $('sound').classList.add('show');
+    clearTimeout(soundT);
+    soundT = setTimeout(function () { $('sound').classList.remove('show'); }, 3000);
+  }
+  function currentVideo() {
+    var m = layers[front].firstChild;
+    return m && m.tagName === 'VIDEO' ? m : null;
   }
 
   function itemFor(url) {
@@ -296,8 +369,10 @@
     var maxT = setTimeout(function () { next(); }, 10 * 60 * 1000); // sécurité
     v.onended = function () { clearTimeout(maxT); next(); };
     v.onerror = function () { clearTimeout(maxT); next(); };
-    if (config.videoSound) v.muted = false;
+    var mode = soundMode();
+    if (mode === 'on') v.muted = false;
     var p = v.play();
+    if (mode === 'tap') flashSound('🔇 Touchez l’écran pour le son');
     if (p && p.catch) p.catch(function () { v.muted = true; v.play().catch(function () { clearTimeout(maxT); schedule(3000); }); });
   }
 
@@ -383,7 +458,12 @@
   }
   document.addEventListener('click', function (e) {
     keepAwake();
+    unlockAudio();
     if (overlay.contains(e.target)) return;
+    var v = currentVideo();
+    if (v && soundMode() !== 'muted' && !overlay.classList.contains('show')) {
+      if (v.muted) { v.muted = false; flashSound('🔊 Son activé'); return; }
+    }
     if (overlay.classList.contains('show')) { hideOverlay(); return; }
     showOverlay();
   });

@@ -527,7 +527,12 @@ async function loadDevices() {
           <option value="newest" ${d.order === 'newest' ? 'selected' : ''}>Plus récentes d’abord</option></select></label>
         <label class="inline"><input type="checkbox" name="showVideos" ${d.showVideos !== false ? 'checked' : ''}> Afficher les vidéos</label>
         <label class="inline"><input type="checkbox" name="showCaption" ${d.showCaption ? 'checked' : ''}> Date et lieu des photos</label>
-        <label class="inline"><input type="checkbox" name="videoSound" ${d.videoSound ? 'checked' : ''}> Son des vidéos</label>
+        <label>Son des vidéos<select name="videoSound">
+          <option value="tap" ${d.videoSound === 'tap' ? 'selected' : ''}>Coupé, activé en touchant l’écran</option>
+          <option value="muted" ${d.videoSound === 'muted' ? 'selected' : ''}>Toujours coupé</option>
+          <option value="on" ${d.videoSound === 'on' ? 'selected' : ''}>Activé dès le début</option></select></label>
+        <label class="inline"><input type="checkbox" name="notifyNew" ${d.notifyNew !== false ? 'checked' : ''}> Signaler les nouvelles photos (pop-up)</label>
+        <label class="inline"><input type="checkbox" name="notifySound" ${d.notifySound !== false ? 'checked' : ''}> … avec un petit son</label>
       </div></fieldset>
       <fieldset><legend>Heure et météo</legend><div class="opts">
         <label class="inline full"><input type="checkbox" name="showClock" ${d.showClock ? 'checked' : ''}> Afficher l’heure et la date</label>
@@ -561,7 +566,7 @@ async function loadDevices() {
         const r = await api('PUT', '/api/devices/' + f.dataset.id, {
           name: fd.get('name'), albums: fd.getAll('album'), interval: Math.max(3, Math.min(86400, Math.round(+fd.get('ivalue') * +fd.get('iunit')))),
           fit: fd.get('fit'), order: fd.get('order'), showVideos: fd.has('showVideos'), showCaption: fd.has('showCaption'),
-          videoSound: fd.has('videoSound'), showClock: fd.has('showClock'), weatherPlace: fd.get('weatherPlace'),
+          videoSound: fd.get('videoSound'), notifyNew: fd.has('notifyNew'), notifySound: fd.has('notifySound'), showClock: fd.has('showClock'), weatherPlace: fd.get('weatherPlace'),
           sleepStart: fd.get('sleepStart'), sleepEnd: fd.get('sleepEnd'),
           nightMode: fd.get('nightMode'), nightDim: +fd.get('nightDim'),
         });
