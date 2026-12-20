@@ -59,7 +59,8 @@
   .empty { padding: 40px; text-align: center; color: var(--muted); }
 
   /* Appareils */
-  .devices { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+  .devices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 16px; align-items: start; }
+  .dev { min-width: 0; }
   .dev h3 { margin: 0; flex: 1; }
   .dev .name { font-size: 17px; font-weight: 600; width: 100%; }
   .dot { width: 10px; height: 10px; border-radius: 50%; background: #bbb; flex: none; }
@@ -70,8 +71,17 @@
   .checks { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; user-select: none; font-size: 14px; }
   .chip:has(input:checked) { background: #fbeee8; border-color: var(--accent); }
-  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+  .opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+  .opts > * { min-width: 0; }
   .opts label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+  .opts select, .opts input[type=text], .opts input[type=time] { width: 100%; min-width: 0; box-sizing: border-box; }
+  .opts .pair { display: flex; gap: 6px; }
+  .opts .pair input { width: 4.5em; flex: none; }
+  .opts .pair select { flex: 1; }
+  .opts .ticks { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; padding-top: 2px; }
+  .opts .ticks .sub { margin-left: 26px; }
+  .opts .ticks .sub:has(input:disabled) { opacity: .45; }
+  @media (max-width: 520px) { .opts { grid-template-columns: minmax(0, 1fr); } }
   .opts label.inline { flex-direction: row; align-items: center; gap: 8px; color: var(--ink); font-size: 14px; }
   .dev .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; border-top: 1px solid var(--line); padding-top: 14px; }
   .dev .actions .saved { margin-right: auto; color: var(--ok); font-size: 13px; align-self: center; }
@@ -514,8 +524,8 @@ async function loadDevices() {
         ${albums.map(a => `<label class="chip"><input type="checkbox" name="album" value="${esc(a.name)}" ${d.albums.includes(a.name) ? 'checked' : ''}> ${esc(a.name)} <span class="muted">${a.count}</span></label>`).join('') || '<span class="muted">Aucun album créé.</span>'}
       </div></fieldset>
       <fieldset><legend>Affichage</legend><div class="opts">
-        <label>Changer d’image toutes les<span class="row" style="flex-wrap:nowrap;gap:6px">
-          <input type="number" name="ivalue" min="1" step="1" value="${splitInterval(d.interval)[0]}" style="width:5.5em">
+        <label>Changer d’image toutes les<span class="pair">
+          <input type="number" name="ivalue" min="1" step="1" value="${splitInterval(d.interval)[0]}">
           <select name="iunit">${[[1, 'secondes'], [60, 'minutes'], [3600, 'heures']].map(([n, l]) =>
             `<option value="${n}" ${splitInterval(d.interval)[1] === n ? 'selected' : ''}>${l}</option>`).join('')}</select></span></label>
         <label>Cadrage<select name="fit">
@@ -523,16 +533,18 @@ async function loadDevices() {
           <option value="cover" ${d.fit === 'cover' ? 'selected' : ''}>Remplir l’écran</option></select></label>
         <label>Ordre des photos<select name="order">
           <option value="random" ${d.order === 'random' ? 'selected' : ''}>Aléatoire</option>
-          <option value="oldest" ${d.order === 'oldest' ? 'selected' : ''}>Chronologique (plus anciennes d’abord)</option>
+          <option value="oldest" ${d.order === 'oldest' ? 'selected' : ''}>Plus anciennes d’abord</option>
           <option value="newest" ${d.order === 'newest' ? 'selected' : ''}>Plus récentes d’abord</option></select></label>
-        <label class="inline"><input type="checkbox" name="showVideos" ${d.showVideos !== false ? 'checked' : ''}> Afficher les vidéos</label>
-        <label class="inline"><input type="checkbox" name="showCaption" ${d.showCaption ? 'checked' : ''}> Date et lieu des photos</label>
         <label>Son des vidéos<select name="videoSound">
-          <option value="tap" ${d.videoSound === 'tap' ? 'selected' : ''}>Coupé, activé en touchant l’écran</option>
+          <option value="tap" ${d.videoSound === 'tap' ? 'selected' : ''}>En touchant l’écran</option>
           <option value="muted" ${d.videoSound === 'muted' ? 'selected' : ''}>Toujours coupé</option>
-          <option value="on" ${d.videoSound === 'on' ? 'selected' : ''}>Activé dès le début</option></select></label>
-        <label class="inline"><input type="checkbox" name="notifyNew" ${d.notifyNew !== false ? 'checked' : ''}> Signaler les nouvelles photos (pop-up)</label>
-        <label class="inline"><input type="checkbox" name="notifySound" ${d.notifySound !== false ? 'checked' : ''}> … avec un petit son</label>
+          <option value="on" ${d.videoSound === 'on' ? 'selected' : ''}>Dès le début</option></select></label>
+        <div class="ticks">
+          <label class="inline"><input type="checkbox" name="showVideos" ${d.showVideos !== false ? 'checked' : ''}> Afficher les vidéos</label>
+          <label class="inline"><input type="checkbox" name="showCaption" ${d.showCaption ? 'checked' : ''}> Afficher la date et le lieu des photos</label>
+          <label class="inline"><input type="checkbox" name="notifyNew" ${d.notifyNew !== false ? 'checked' : ''}> Signaler les nouvelles photos (pop-up)</label>
+          <label class="inline sub"><input type="checkbox" name="notifySound" ${d.notifySound !== false ? 'checked' : ''} ${d.notifyNew === false ? 'disabled' : ''}> avec un petit son</label>
+        </div>
       </div></fieldset>
       <fieldset><legend>Heure et météo</legend><div class="opts">
         <label class="inline full"><input type="checkbox" name="showClock" ${d.showClock ? 'checked' : ''}> Afficher l’heure et la date</label>
@@ -543,11 +555,11 @@ async function loadDevices() {
       <fieldset><legend>Mode nuit</legend><div class="opts">
         <label>De<input type="time" name="sleepStart" value="${esc(d.sleepStart || '')}"></label>
         <label>À<input type="time" name="sleepEnd" value="${esc(d.sleepEnd || '')}"></label>
-        <label>Pendant la nuit<select name="nightMode">
+        <label class="full">Pendant la nuit<select name="nightMode">
           <option value="black" ${d.nightMode === 'black' ? 'selected' : ''}>Écran noir</option>
           <option value="clock" ${d.nightMode === 'clock' ? 'selected' : ''}>Horloge seule</option>
           <option value="dim" ${d.nightMode === 'dim' ? 'selected' : ''}>Photos assombries</option></select></label>
-        <label class="dimrow">Luminosité : <b class="dimval">${d.nightDim} %</b>
+        <label class="dimrow full">Luminosité : <b class="dimval">${d.nightDim} %</b>
           <input type="range" name="nightDim" min="5" max="90" step="5" value="${d.nightDim}"></label>
       </div></fieldset>
       <div class="actions"><span class="saved"></span>
@@ -558,6 +570,7 @@ async function loadDevices() {
     </form>`).join('');
 
   box.querySelectorAll('form.dev').forEach(f => {
+    f.querySelector('[name=notifyNew]').onchange = e => { f.querySelector('[name=notifySound]').disabled = !e.target.checked; };
     f.onsubmit = async e => {
       e.preventDefault();
       const fd = new FormData(f);
@@ -566,7 +579,7 @@ async function loadDevices() {
         const r = await api('PUT', '/api/devices/' + f.dataset.id, {
           name: fd.get('name'), albums: fd.getAll('album'), interval: Math.max(3, Math.min(86400, Math.round(+fd.get('ivalue') * +fd.get('iunit')))),
           fit: fd.get('fit'), order: fd.get('order'), showVideos: fd.has('showVideos'), showCaption: fd.has('showCaption'),
-          videoSound: fd.get('videoSound'), notifyNew: fd.has('notifyNew'), notifySound: fd.has('notifySound'), showClock: fd.has('showClock'), weatherPlace: fd.get('weatherPlace'),
+          videoSound: fd.get('videoSound'), notifyNew: fd.has('notifyNew'), notifySound: f.querySelector('[name=notifySound]').checked, showClock: fd.has('showClock'), weatherPlace: fd.get('weatherPlace'),
           sleepStart: fd.get('sleepStart'), sleepEnd: fd.get('sleepEnd'),
           nightMode: fd.get('nightMode'), nightDim: +fd.get('nightDim'),
         });
@@ -577,7 +590,7 @@ async function loadDevices() {
     };
     const range = $('[name=nightDim]', f), mode = $('[name=nightMode]', f);
     range.oninput = () => $('.dimval', f).textContent = range.value + ' %';
-    const showDim = () => $('.dimrow', f).style.visibility = mode.value === 'dim' ? '' : 'hidden';
+    const showDim = () => $('.dimrow', f).style.display = mode.value === 'dim' ? '' : 'none';
     mode.onchange = showDim; showDim();
     $('[data-act=copy]', f).onclick = () => copyText($('.link code', f).textContent);
     $('[data-act=reload]', f).onclick = async () => {
