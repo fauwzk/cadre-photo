@@ -102,6 +102,14 @@ tourné par le cadre lui-même ; « sens inverse » tourne de l'autre côté. L'
 réglable ; en « Photos assombries », l'heure reste à pleine luminosité. Une page web ne peut pas régler le rétroéclairage :
 baissez aussi la luminosité de l'appareil si besoin.
 
+**Notifications** : son (carillon, clochette, doux, bulle, trois notes), volume, durée du pop-up, et bouton
+« Tester sur l'appareil ».
+
+**Sur le cadre**, le bouton 🌙 / ☀️ des commandes (touchez l'écran) active ou désactive le mode nuit de l'appareil.
+
+**État de l'appareil** (dans l'admin) : modèle, batterie et charge (Android ; les iPhone/iPad ne la communiquent pas),
+réseau, lancement depuis l'écran d'accueil ou le navigateur, son autorisé ou non, mode nuit, photo affichée.
+
 **Son des vidéos** : « Coupé, activé en touchant l'écran » (par défaut), « Toujours coupé » ou « Activé dès le début ».
 Chaque appareil apparaît dans l'onglet **Appareils** dès sa première connexion. Il garde son identité grâce à son adresse
 `…/frame?id=…`, au stockage du navigateur et à un cookie. On y règle :

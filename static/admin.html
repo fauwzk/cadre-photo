@@ -92,6 +92,8 @@
   .dev .link button { padding: 3px 10px; font-size: 12px; }
   .opts .full { grid-column: 1 / -1; }
   .resolved { font-size: 12px; color: var(--ok); }
+  .dev .status { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: -6px 0 14px; font-size: 12px; }
+  .dev .status span { background: var(--bg); border-radius: 6px; padding: 2px 7px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   input[type=range] { width: 100%; accent-color: var(--accent); }
   .tile .badge.date { right: auto; max-width: calc(100% - 12px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .icloud-btn { width: 100%; margin-top: 10px; }
@@ -519,6 +521,7 @@ async function loadDevices() {
       <div class="row"><span class="dot ${d.online ? 'on' : ''}" title="${d.online ? 'En ligne' : 'Hors ligne'}"></span>
         <h3><input class="name" type="text" name="name" value="${esc(d.name)}"></h3></div>
       <div class="meta">${d.online ? 'En ligne' : 'Vu ' + ago(d.lastSeen)} · ${esc(resolution(d))}</div>
+      ${statusHtml(d)}
       <div class="link"><span class="muted">Lien permanent</span><code>${esc(frameBase)}?id=${esc(d.id)}</code><button type="button" data-act="copy">Copier</button></div>
       <fieldset><legend>Albums affichés</legend><div class="checks">
         ${albums.map(a => `<label class="chip"><input type="checkbox" name="album" value="${esc(a.name)}" ${d.albums.includes(a.name) ? 'checked' : ''}> ${esc(a.name)} <span class="muted">${a.count}</span></label>`).join('') || '<span class="muted">Aucun album créé.</span>'}
@@ -535,7 +538,7 @@ async function loadDevices() {
           <option value="random" ${d.order === 'random' ? 'selected' : ''}>Aléatoire</option>
           <option value="oldest" ${d.order === 'oldest' ? 'selected' : ''}>Plus anciennes d’abord</option>
           <option value="newest" ${d.order === 'newest' ? 'selected' : ''}>Plus récentes d’abord</option>
-          <option value="albums" ${d.order === 'albums' ? 'selected' : ''}>Album par album (au hasard, nom affiché)</option></select></label>
+          <option value="albums" ${d.order === 'albums' ? 'selected' : ''}>Album par album</option></select></label>
         <label>Son des vidéos<select name="videoSound">
           <option value="tap" ${d.videoSound === 'tap' ? 'selected' : ''}>En touchant l’écran</option>
           <option value="muted" ${d.videoSound === 'muted' ? 'selected' : ''}>Toujours coupé</option>
@@ -549,9 +552,22 @@ async function loadDevices() {
         <div class="ticks">
           <label class="inline"><input type="checkbox" name="showVideos" ${d.showVideos !== false ? 'checked' : ''}> Afficher les vidéos</label>
           <label class="inline"><input type="checkbox" name="showCaption" ${d.showCaption ? 'checked' : ''}> Afficher la date et le lieu des photos</label>
-          <label class="inline"><input type="checkbox" name="notifyNew" ${d.notifyNew !== false ? 'checked' : ''}> Signaler les nouvelles photos (pop-up)</label>
-          <label class="inline sub"><input type="checkbox" name="notifySound" ${d.notifySound !== false ? 'checked' : ''} ${d.notifyNew === false ? 'disabled' : ''}> avec un petit son</label>
         </div>
+      </div></fieldset>
+      <fieldset><legend>Notifications</legend><div class="opts">
+        <div class="ticks">
+          <label class="inline"><input type="checkbox" name="notifyNew" ${d.notifyNew !== false ? 'checked' : ''}> Signaler les nouvelles photos (pop-up)</label>
+          <label class="inline sub notifopt"><input type="checkbox" name="notifySound" ${d.notifySound !== false ? 'checked' : ''}> avec un son</label>
+        </div>
+        <label class="notifopt">Son<select name="notifyTone">${[['chime', 'Carillon'], ['bell', 'Clochette'], ['soft', 'Doux'],
+          ['pop', 'Bulle'], ['triple', 'Trois notes']].map(([v, l]) =>
+          `<option value="${v}" ${(d.notifyTone || 'chime') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label class="notifopt">Durée du pop-up<select name="notifyDuration">${[4, 8, 15, 30, 60].map(n =>
+          `<option value="${n}" ${(d.notifyDuration || 8) === n ? 'selected' : ''}>${n} secondes</option>`).join('')}</select></label>
+        <label class="full notifopt">Volume : <b class="volval">${d.notifyVolume || 60} %</b>
+          <input type="range" name="notifyVolume" min="10" max="100" step="10" value="${d.notifyVolume || 60}"></label>
+        <div class="full notifopt"><button type="button" data-act="testnotif">🔔 Tester sur l’appareil</button>
+          <span class="muted" style="font-size:12px">enregistrez d’abord ; arrive sous 30 s</span></div>
       </div></fieldset>
       <fieldset><legend>Heure et météo</legend><div class="opts">
         <label class="inline full"><input type="checkbox" name="showClock" ${d.showClock ? 'checked' : ''}> Afficher l’heure et la date</label>
@@ -580,7 +596,17 @@ async function loadDevices() {
     </form>`).join('');
 
   box.querySelectorAll('form.dev').forEach(f => {
-    f.querySelector('[name=notifyNew]').onchange = e => { f.querySelector('[name=notifySound]').disabled = !e.target.checked; };
+    const notif = () => {
+      const on = $('[name=notifyNew]', f).checked, snd = on && $('[name=notifySound]', f).checked;
+      f.querySelectorAll('.notifopt').forEach(el => el.style.display = on ? '' : 'none');
+      $('[name=notifyTone]', f).disabled = $('[name=notifyVolume]', f).disabled = !snd;
+    };
+    $('[name=notifyNew]', f).onchange = $('[name=notifySound]', f).onchange = notif; notif();
+    $('[name=notifyVolume]', f).oninput = e => $('.volval', f).textContent = e.target.value + ' %';
+    $('[data-act=testnotif]', f).onclick = async () => {
+      await api('POST', `/api/devices/${f.dataset.id}/test-notify`);
+      toast('Notification de test envoyée : elle s’affiche sur l’appareil sous 30 s');
+    };
     f.onsubmit = async e => {
       e.preventDefault();
       const fd = new FormData(f);
@@ -589,7 +615,8 @@ async function loadDevices() {
         const r = await api('PUT', '/api/devices/' + f.dataset.id, {
           name: fd.get('name'), albums: fd.getAll('album'), interval: Math.max(3, Math.min(86400, Math.round(+fd.get('ivalue') * +fd.get('iunit')))),
           fit: fd.get('fit'), order: fd.get('order'), font: fd.get('font'), orientation: fd.get('orientation'), showVideos: fd.has('showVideos'), showCaption: fd.has('showCaption'),
-          videoSound: fd.get('videoSound'), notifyNew: fd.has('notifyNew'), notifySound: f.querySelector('[name=notifySound]').checked, showClock: fd.has('showClock'), weatherPlace: fd.get('weatherPlace'),
+          videoSound: fd.get('videoSound'), notifyNew: fd.has('notifyNew'), notifySound: $('[name=notifySound]', f).checked,
+          notifyTone: $('[name=notifyTone]', f).value, notifyVolume: +$('[name=notifyVolume]', f).value, notifyDuration: +fd.get('notifyDuration'), showClock: fd.has('showClock'), weatherPlace: fd.get('weatherPlace'),
           nightEnabled: fd.has('nightEnabled'), sleepStart: fd.get('sleepStart'), sleepEnd: fd.get('sleepEnd'),
           nightMode: fd.get('nightMode'), nightDim: +fd.get('nightDim'), nightClockLevel: +fd.get('nightClockLevel'),
         });
@@ -623,6 +650,33 @@ async function loadDevices() {
 
 // Résolution réelle = taille en points (CSS) × densité de pixels de l'écran
 function dims(str) { const m = /(\d+)\D+(\d+)/.exec(str || ''); return m ? [+m[1], +m[2]] : null; }
+function deviceModel(ua) {
+  ua = ua || '';
+  let m;
+  if ((m = /iPhone OS (\d+)_?(\d+)?/.exec(ua))) return `iPhone · iOS ${m[1]}${m[2] ? '.' + m[2] : ''}`;
+  if ((m = /iPad.*OS (\d+)_?(\d+)?/.exec(ua))) return `iPad · iPadOS ${m[1]}${m[2] ? '.' + m[2] : ''}`;
+  if ((m = /Android (\d+(?:\.\d+)?)(?:; ([^;)]+))?/.exec(ua))) return `${m[2] && !/^(K|wv)$/.test(m[2].trim()) ? m[2].trim() : 'Android'} · Android ${m[1]}`;
+  if (/Macintosh/.test(ua)) return /Mobile/.test(ua) ? 'iPad' : 'Mac';
+  if (/Windows/.test(ua)) return 'Windows';
+  return '';
+}
+function statusHtml(d) {
+  const st = d.status, bits = [];
+  const model = deviceModel(d.ua);
+  if (model) bits.push('📱 ' + esc(model));
+  if (st && d.online) {
+    if (st.battery != null) bits.push(`${st.charging ? '🔌' : st.battery <= 20 ? '🪫' : '🔋'} ${st.battery} %${st.charging ? ' en charge' : ''}`);
+    else bits.push('🔋 batterie non communiquée' + (/iPhone|iPad/.test(d.ua || '') ? ' (iPhone/iPad)' : ''));
+    if (st.net) bits.push('📶 ' + esc(String(st.net).replace('wifi', 'Wi-Fi').replace('cellular', 'mobile')));
+    bits.push(st.standalone ? '🏠 lancé depuis l’écran d’accueil' : st.fullscreen ? '⛶ plein écran' : '🌐 dans le navigateur');
+    bits.push(st.sound ? '🔔 son autorisé' : '🔕 son pas encore autorisé (touchez l’écran du cadre)');
+    if (st.night) bits.push('🌙 mode nuit en cours');
+    if (st.current) bits.push(`🖼 ${esc(st.album ? st.album + ' / ' : '')}${esc(st.current)}`);
+    if (st.since) bits.push('⏱ page ouverte ' + ago(st.since).replace('il y a ', 'depuis '));
+  }
+  return bits.length ? `<div class="status">${bits.map(b => `<span>${b}</span>`).join('')}</div>` : '';
+}
+
 function resolution(d) {
   const r = d.dpr || 1, sc = dims(d.screen), vp = dims(d.viewport);
   if (!sc && !vp) return 'résolution inconnue (ouvrez le cadre sur l’appareil)';

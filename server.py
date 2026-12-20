@@ -70,6 +70,9 @@ DEFAULT_DEVICE = {
     "videoSound": "tap",   # muted = jamais de son, tap = son en touchant l'écran, on = son dès le début
     "notifyNew": True,     # pop-up quand des photos arrivent
     "notifySound": True,   # petit son avec le pop-up
+    "notifyTone": "chime", # chime, bell, pop, soft, triple
+    "notifyVolume": 60,    # volume du son (%)
+    "notifyDuration": 8,   # durée d'affichage du pop-up (s)
     "nightEnabled": True,  # mode nuit actif (avec les heures ci-dessous)
     "sleepStart": "",      # début du mode nuit, ex. "22:00"
     "sleepEnd": "",        # fin du mode nuit, ex. "07:00"
@@ -81,6 +84,8 @@ DEFAULT_DEVICE = {
 lock = threading.Lock()
 last_seen = {}  # id -> timestamp (en mémoire)
 reload_at = {}  # id -> horodatage de la dernière demande « Relancer » depuis l'admin
+test_at = {}    # id -> horodatage de la dernière demande « Tester la notification »
+status = {}     # id -> état envoyé par l'appareil (batterie, réseau, photo en cours…), en mémoire
 
 
 # ---------------------------------------------------------------- données
@@ -563,7 +568,7 @@ class Handler(BaseHTTPRequestHandler):
                             dev["order"] = "random" if d["shuffle"] else "oldest"
                         if isinstance(dev["videoSound"], bool):
                             dev["videoSound"] = "on" if dev["videoSound"] else "tap"
-                        dev.update(id=did, lastSeen=ls, online=(now - ls) < 150)
+                        dev.update(id=did, lastSeen=ls, online=(now - ls) < 150, status=status.get(did))
                         devs.append(dev)
                     devs.sort(key=lambda d: d.get("created", 0))
                     return self.send_json(devs)
@@ -577,6 +582,16 @@ class Handler(BaseHTTPRequestHandler):
         segs, q = self.parts()
         if segs == ["api", "register"]:
             return self.api_register()
+        if len(segs) == 4 and segs[:2] == ["api", "devices"] and segs[3] == "night":
+            # bouton 🌙 du cadre : l'appareil active ou désactive son propre mode nuit
+            with lock:
+                data = load_data()
+                dev = data["devices"].get(segs[2])
+                if not dev:
+                    return self.error(404, "Appareil inconnu")
+                dev["nightEnabled"] = bool(self.read_json().get("enabled"))
+                save_data(data)
+            return self.send_json({"ok": True, "nightEnabled": dev["nightEnabled"]})
         if not self.require_admin():
             return
         if segs == ["api", "albums"]:
@@ -590,6 +605,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.api_upload(q)
         if len(segs) == 4 and segs[:2] == ["api", "devices"] and segs[3] == "reload":
             reload_at[segs[2]] = time.time()  # le cadre se relance à sa prochaine vérification (30 s max)
+            return self.send_json({"ok": True})
+        if len(segs) == 4 and segs[:2] == ["api", "devices"] and segs[3] == "test-notify":
+            test_at[segs[2]] = time.time()
             return self.send_json({"ok": True})
         if segs == ["api", "icloud"]:
             return self.api_icloud_link(self.read_json())
@@ -826,6 +844,12 @@ class Handler(BaseHTTPRequestHandler):
                         v = v if v in ("black", "clock", "dim") else "black"
                     elif isinstance(default, bool):
                         v = bool(v)
+                    elif k == "notifyTone":
+                        v = v if v in ("chime", "bell", "pop", "soft", "triple") else "chime"
+                    elif k == "notifyVolume":
+                        v = max(10, min(100, int(v or 60)))
+                    elif k == "notifyDuration":
+                        v = max(3, min(60, int(v or 8)))
                     elif k == "nightClockLevel":
                         v = max(5, min(100, int(v or 55)))
                     elif isinstance(default, int):
@@ -893,6 +917,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.error(404, "Appareil inconnu")
             if not q.get("preview"):  # l'aperçu de l'admin ne compte pas comme une connexion
                 last_seen[did] = time.time()
+                try:
+                    st = json.loads(q.get("st", ["{}"])[0])
+                    if isinstance(st, dict):
+                        status[did] = {k: st[k] for k in list(st)[:20] if isinstance(st[k], (str, int, float, bool, type(None)))
+                                       and len(str(st[k])) < 200}
+                        status[did]["at"] = time.time()
+                except ValueError:
+                    pass
                 vp = viewport(q.get("vw", [0])[0], q.get("vh", [0])[0])
                 r = ratio(q.get("dpr", [0])[0])
                 if (vp and vp != dev.get("viewport")) or (r and r != dev.get("dpr")):
@@ -926,6 +958,7 @@ class Handler(BaseHTTPRequestHandler):
         payload["version"] = hashlib.md5(json.dumps(payload, sort_keys=True).encode()).hexdigest()
         payload["weather"] = get_weather(cfg["weather"]) if cfg.get("weather") else None
         payload["reload"] = reload_at.get(did, 0)
+        payload["test"] = test_at.get(did, 0)
         self.send_json(payload)
 
 
