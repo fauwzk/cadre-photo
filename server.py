@@ -59,7 +59,8 @@ DEFAULT_DEVICE = {
     "name": "Nouvel appareil",
     "albums": [],
     "interval": 10,        # secondes par photo
-    "shuffle": True,
+    "order": "random",     # random = aléatoire, oldest = plus anciennes d'abord, newest = plus récentes d'abord
+    "showVideos": True,    # afficher les vidéos des albums choisis
     "fit": "contain",      # contain = photo entière, cover = remplit l'écran
     "showClock": False,    # heure + date de l'appareil
     "showCaption": True,   # date et lieu de chaque photo
@@ -537,6 +538,12 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 if segs == ["api", "albums"]:
                     return self.send_json(list_albums())
+                if len(segs) == 4 and segs[:2] == ["api", "icloud"] and segs[3] == "catalog":
+                    try:
+                        cat = SYNC.catalog(safe_name(segs[2]))
+                    except icloud.ICloudError as e:
+                        return self.error(502, str(e))
+                    return self.send_json(cat) if cat else self.error(404, "Album iCloud inconnu")
                 if segs == ["api", "devices"]:
                     with lock:
                         data = load_data()
@@ -546,6 +553,8 @@ class Handler(BaseHTTPRequestHandler):
                         ls = last_seen.get(did, d.get("lastSeen", 0))
                         dev = dict(DEFAULT_DEVICE)
                         dev.update(d)
+                        if "order" not in d and "shuffle" in d:  # anciens réglages
+                            dev["order"] = "random" if d["shuffle"] else "oldest"
                         dev.update(id=did, lastSeen=ls, online=(now - ls) < 150)
                         devs.append(dev)
                     devs.sort(key=lambda d: d.get("created", 0))
@@ -575,7 +584,7 @@ class Handler(BaseHTTPRequestHandler):
             reload_at[segs[2]] = time.time()  # le cadre se relance à sa prochaine vérification (30 s max)
             return self.send_json({"ok": True})
         if segs == ["api", "icloud"]:
-            return self.api_icloud_link(self.read_json().get("url"))
+            return self.api_icloud_link(self.read_json())
         if len(segs) == 4 and segs[:2] == ["api", "icloud"] and segs[3] == "sync":
             SYNC.request(safe_name(segs[2]))
             return self.send_json({"ok": True})
@@ -589,6 +598,11 @@ class Handler(BaseHTTPRequestHandler):
             return
         if len(segs) == 3 and segs[:2] == ["api", "devices"]:
             return self.api_update_device(segs[2], self.read_json())
+        if len(segs) == 3 and segs[:2] == ["api", "icloud"]:
+            b = self.read_json()
+            ok = SYNC.configure(safe_name(segs[2]), b.get("mode"), b.get("videos", True) is not False,
+                                [str(x) for x in b.get("checked") or []], [str(x) for x in b.get("seen") or []])
+            return self.send_json({"ok": True}) if ok else self.error(404, "Album iCloud inconnu")
         self.error(404, "Introuvable")
 
     def do_DELETE(self):
@@ -745,9 +759,10 @@ class Handler(BaseHTTPRequestHandler):
             save_data(data)
         self.send_json({"ok": True, "name": new})
 
-    def api_icloud_link(self, url):
+    def api_icloud_link(self, body):
+        mode = "selected" if body.get("mode") == "selected" else "all"
         try:
-            kind, token, host, title, count = icloud.open_link(url)
+            kind, token, host, title, count = icloud.open_link(body.get("url"))
         except icloud.ICloudError as e:
             return self.error(400, str(e))
         existing = SYNC.album_for_token(token)
@@ -759,7 +774,7 @@ class Handler(BaseHTTPRequestHandler):
             i += 1
             name = "%s (%d)" % (base, i)
         os.makedirs(album_path(name), exist_ok=True)
-        SYNC.add(name, kind, token, host, title or name)
+        SYNC.add(name, kind, token, host, title or name, mode, body.get("videos", True) is not False)
         self.send_json({"ok": True, "name": name, "photos": count})
 
     def api_update_device(self, did, body):
@@ -791,6 +806,8 @@ class Handler(BaseHTTPRequestHandler):
                         v = max(3, min(86400, int(v or 10)))  # 3 s à 1 jour
                     elif k == "albums":
                         v = [safe_name(a) for a in v if safe_name(a)]
+                    elif k == "order":
+                        v = v if v in ("random", "oldest", "newest") else "random"
                     elif k == "nightMode":
                         v = v if v in ("black", "clock", "dim") else "black"
                     elif isinstance(default, bool):
@@ -868,15 +885,22 @@ class Handler(BaseHTTPRequestHandler):
                     save_data(data)
         cfg = dict(DEFAULT_DEVICE)
         cfg.update(dev)
-        for k in ("ua", "screen", "viewport", "dpr", "lastSeen", "created"):
+        if "order" not in dev and "shuffle" in dev:  # anciens réglages
+            cfg["order"] = "random" if dev["shuffle"] else "oldest"
+        for k in ("ua", "screen", "viewport", "dpr", "lastSeen", "created", "shuffle"):
             cfg.pop(k, None)
         albums = {a["name"]: a for a in list_albums()}
         items = []
         for name in cfg["albums"]:
             if name in albums:
                 for it in albums[name]["items"]:
+                    if it["type"] == "video" and not cfg["showVideos"]:
+                        continue
                     items.append({"url": it["url"], "type": it["type"], "date": it.get("date"),
                                   "place": it.get("place"), "by": it.get("by"), "caption": it.get("caption")})
+        if cfg["order"] in ("oldest", "newest"):  # par date de prise de vue (sans date : à la fin)
+            dated = sorted((i for i in items if i["date"]), key=lambda i: i["date"], reverse=cfg["order"] == "newest")
+            items = dated + [i for i in items if not i["date"]]
         payload = {"config": cfg, "items": items}
         payload["version"] = hashlib.md5(json.dumps(payload, sort_keys=True).encode()).hexdigest()
         payload["weather"] = get_weather(cfg["weather"]) if cfg.get("weather") else None

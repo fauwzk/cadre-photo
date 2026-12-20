@@ -89,7 +89,7 @@ class CloudKitSource:
     ORIGIN = "https://photos.icloud.com"
 
     def __init__(self, key, host=None):
-        self.key, self.host, self._urls = key, host, {}
+        self.key, self.host, self._urls, self._thumbs = key, host, {}, {}
 
     def _resolve(self):
         url = "%s/public/records/resolve?remapEnums=true&getCurrentSyncToken=true&sharing_url_key=%s" % (
@@ -168,10 +168,19 @@ class CloudKitSource:
             off = (af.get("timeZoneOffset") or {}).get("value") or 0
             dt = datetime(1970, 1, 1) + timedelta(milliseconds=ms, seconds=off)
         self._urls[guid] = res["downloadURL"].replace("${f}", urllib.parse.quote(fname or "photo"))
-        return {"stamp": _stamp(dt), "video": video, "ext": ext, "by": None, "caption": None}
+        for fields, tname in ((af, "resJPEGThumbRes"), (mf, "resJPEGThumbRes"), (mf, "resVidSmallRes")):
+            t = (fields.get(tname) or {}).get("value")
+            if isinstance(t, dict) and t.get("downloadURL"):
+                self._thumbs[guid] = t["downloadURL"].replace("${f}", "thumb.jpg")
+                break
+        return {"stamp": _stamp(dt), "video": video, "ext": ext, "by": None, "caption": None,
+                "date": dt.strftime("%Y-%m-%dT%H:%M:%S") if dt else None}
 
     def urls(self, guids):
         return {g: self._urls[g] for g in guids if g in self._urls}
+
+    def thumbs(self):
+        return dict(self._thumbs)
 
 
 # ------------------------------------------------------------------ ancien format (sharedstreams)
@@ -213,7 +222,7 @@ class StreamSource:
         raise ICloudError("Redirection iCloud impossible")
 
     @staticmethod
-    def _best(photo):
+    def _best(photo, smallest=False):
         cands = [(k, d) for k, d in (photo.get("derivatives") or {}).items()
                  if k != "PosterFrame" and isinstance(d, dict) and d.get("checksum")]
         if not cands:
@@ -226,7 +235,7 @@ class StreamSource:
             except (TypeError, ValueError):
                 a = 0
             return a or int(re.sub(r"\D", "", k) or 0)
-        return max(cands, key=area)[1]
+        return (min if smallest else max)(cands, key=area)[1]
 
     def listing(self):
         data = self._post("webstream", {"streamCtag": None})
@@ -241,16 +250,20 @@ class StreamSource:
                 pass
             items[g] = {"stamp": _stamp(dt), "video": p.get("mediaAssetType") == "video", "ext": None,
                         "by": p.get("contributorFirstName") or p.get("contributorFullName"),
-                        "caption": (p.get("caption") or "").strip() or None}
+                        "caption": (p.get("caption") or "").strip() or None,
+                        "date": dt.strftime("%Y-%m-%dT%H:%M:%S") if dt else None}
         return data.get("streamName"), items
 
-    def urls(self, guids):
+    def thumbs(self):
+        return self.urls(list(self._photos), smallest=True)
+
+    def urls(self, guids, smallest=False):
         out = {}
         for i in range(0, len(guids), 20):
             chunk = guids[i:i + 20]
             items = self._post("webasseturls", {"photoGuids": chunk}).get("items") or {}
             for g in chunk:
-                der = self._best(self._photos.get(g, {}))
+                der = self._best(self._photos.get(g, {}), smallest)
                 it = items.get(der["checksum"]) if der else None
                 if it:
                     out[g] = "%s://%s%s" % ("http" if TEST_BASE else "https", it["url_location"], it["url_path"])
@@ -323,12 +336,61 @@ class ICloudSync:
                     return name
         return None
 
-    def add(self, name, kind, token, host, title):
+    def add(self, name, kind, token, host, title, mode="all", videos=True):
         with self.lock:
             self.state["albums"][name] = {"kind": kind, "token": token, "host": host, "title": title, "files": {},
-                                          "ignored": [], "lastSync": 0, "lastTry": 0, "lastError": None}
+                                          "ignored": [], "selected": [], "mode": mode, "videos": bool(videos),
+                                          "lastSync": 0, "lastTry": 0, "lastError": None}
+            self._save()
+        if mode == "all":
+            self.request(name)
+
+    def catalog(self, name):
+        """Contenu de l'album iCloud pour choisir quoi importer (vignettes temporaires d'Apple)."""
+        with self.lock:
+            a = self.state["albums"].get(name)
+            if not a:
+                return None
+            kind, token, host = a.get("kind", "stream"), a["token"], a.get("host")
+        src = make_source(kind, token, host)
+        title, items = src.listing()
+        thumbs = src.thumbs()
+        with self.lock:
+            a = self.state["albums"].get(name)
+            if not a:
+                return None
+            out = [{"id": g, "date": it.get("date"), "video": it["video"], "thumb": thumbs.get(g),
+                    "imported": g in a["files"], "checked": self._picked(a, g)}
+                   for g, it in items.items()]
+            out.sort(key=lambda x: x["date"] or "")
+            return {"title": title or a.get("title"), "mode": a.get("mode", "all"),
+                    "videos": a.get("videos", True), "items": out}
+
+    def configure(self, name, mode, videos, checked, seen):
+        """mode « all » : tout sauf ce qui est décoché (les nouvelles photos arrivent seules) ;
+        mode « selected » : uniquement ce qui est coché."""
+        with self.lock:
+            a = self.state["albums"].get(name)
+            if not a:
+                return False
+            checked, seen = set(checked), set(seen)
+            a["mode"] = "selected" if mode == "selected" else "all"
+            a["videos"] = bool(videos)
+            a["selected"] = sorted(checked)
+            a["ignored"] = sorted((set(a.get("ignored", [])) - seen) | (seen - checked))
             self._save()
         self.request(name)
+        return True
+
+    @staticmethod
+    def _picked(a, guid):
+        if a.get("mode") == "selected":
+            return guid in a.get("selected", [])
+        return guid not in a.get("ignored", [])
+
+    def _wanted(self, a, items):
+        return {g for g, it in items.items()
+                if self._picked(a, g) and (a.get("videos", True) or not it["video"])}
 
     def unlink(self, name):
         with self.lock:
@@ -351,6 +413,7 @@ class ICloudSync:
                 if info.get("file") == fname:
                     del a["files"][guid]
                     a["ignored"].append(guid)
+                    a["selected"] = [g for g in a.get("selected", []) if g != guid]
                     self._save()
                     return
 
@@ -360,6 +423,7 @@ class ICloudSync:
             if not a:
                 return None
             return {"title": a.get("title"), "count": len(a["files"]), "lastSync": a.get("lastSync"),
+                    "mode": a.get("mode", "all"), "videos": a.get("videos", True),
                     "lastError": a.get("lastError"), "syncing": name in self.running or name in self.force,
                     "url": public_url(a.get("kind", "stream"), a["token"])}
 
@@ -417,7 +481,7 @@ class ICloudSync:
     def _sync(self, name):
         with self.lock:
             a = self.state["albums"][name]
-            kind, token, host, ignored = a.get("kind", "stream"), a["token"], a.get("host"), set(a["ignored"])
+            kind, token, host = a.get("kind", "stream"), a["token"], a.get("host")
         folder = self.album_dir(name)
         if not folder or not os.path.isdir(folder):
             raise ICloudError("Dossier de l'album introuvable")
@@ -430,15 +494,17 @@ class ICloudSync:
             a["host"] = src.host
             if title:
                 a["title"] = title
-            # éléments retirés de l'album iCloud -> supprimés ici aussi
-            for guid in [g for g in a["files"] if g not in items]:
+            wanted = self._wanted(a, items)
+            # retirés de l'album iCloud, décochés ou vidéos désactivées -> supprimés ici aussi
+            for guid in [g for g in a["files"] if g not in wanted]:
                 try:
                     os.remove(os.path.join(folder, a["files"][guid]["file"]))
                 except OSError:
                     pass
                 del a["files"][guid]
             a["ignored"] = [g for g in a["ignored"] if g in items]
-            todo = [g for g in items if g not in ignored and
+            a["selected"] = [g for g in a.get("selected", []) if g in items]
+            todo = [g for g in items if g in wanted and
                     (g not in a["files"] or not os.path.exists(os.path.join(folder, a["files"][g]["file"])))]
             self._save()
         errors, started = 0, time.time()

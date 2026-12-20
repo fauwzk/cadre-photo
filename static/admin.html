@@ -97,6 +97,20 @@
   .modal-box .row strong { margin-right: auto; }
   .pv-device { margin: 0 auto; background: #000; border: 10px solid #222; border-radius: 22px; overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,.4); box-sizing: content-box; }
   .pv-device iframe { border: 0; display: block; transform-origin: 0 0; }
+  .ic-form { width: min(560px, 90vw); display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+  .ic-form input[type=url] { width: 100%; box-sizing: border-box; }
+  .ic-form .opt { display: flex; gap: 8px; align-items: flex-start; }
+  .ic-form .opt small { display: block; color: var(--muted); }
+  .pick-box { width: min(980px, 96vw); max-height: 92vh; }
+  .pick-opts { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; align-items: center; }
+  .pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; overflow-y: auto; min-height: 120px; padding: 2px; }
+  .pick { position: relative; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: #ddd; cursor: pointer; outline: 3px solid transparent; }
+  .pick img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .45; transition: opacity .15s; }
+  .pick.on { outline-color: var(--accent); }
+  .pick.on img { opacity: 1; }
+  .pick input { position: absolute; top: 6px; left: 6px; width: 20px; height: 20px; accent-color: var(--accent); pointer-events: none; }
+  .pick .tag { position: absolute; bottom: 4px; left: 4px; right: 4px; font-size: 11px; color: #fff; background: rgba(0,0,0,.55); border-radius: 4px; padding: 1px 4px; white-space: nowrap; overflow: hidden; }
+  .pick.novid { filter: grayscale(1); }
   .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 8px; z-index: 10; }
 </style>
 </head>
@@ -147,6 +161,38 @@
     <div class="row"><strong id="pvTitle"></strong><span class="muted" id="pvSize"></span>
       <button type="button" id="pvRotate">⟲ Pivoter</button><button type="button" id="pvClose">Fermer</button></div>
     <div class="pv-device"><iframe id="pvFrame" title="Aperçu du cadre"></iframe></div>
+  </div>
+</div>
+
+<div id="icDialog" class="modal hidden">
+  <form class="modal-box ic-form" id="icForm">
+    <div class="row"><strong>☁️ Importer un album partagé iCloud</strong></div>
+    <label>Lien de l’album
+      <input type="url" id="icUrl" required placeholder="https://photos.icloud.com/shared/album/…"></label>
+    <span class="muted" style="font-size:12px">Sur l’iPhone : Photos → l’album partagé → bouton de partage → « Copier le lien ».
+      Les anciens liens https://www.icloud.com/sharedalbum/#… marchent aussi.</span>
+    <label class="opt"><input type="radio" name="icMode" value="all" checked>
+      <span>Tout importer<small>Les photos ajoutées plus tard dans l’album arrivent automatiquement.</small></span></label>
+    <label class="opt"><input type="radio" name="icMode" value="selected">
+      <span>Choisir les photos à importer<small>Vous cochez les photos ; les nouvelles ne sont pas ajoutées sans votre accord.</small></span></label>
+    <label class="opt"><input type="checkbox" id="icVideos" checked> <span>Importer aussi les vidéos</span></label>
+    <div class="row" style="justify-content:flex-end"><span class="muted" id="icWait"></span>
+      <button type="button" id="icCancel">Annuler</button><button type="submit" class="primary" id="icOk">Importer</button></div>
+  </form>
+</div>
+
+<div id="picker" class="modal hidden">
+  <div class="modal-box pick-box">
+    <div class="row"><strong id="pkTitle"></strong><span class="muted" id="pkCount"></span></div>
+    <div class="pick-opts">
+      <label><input type="radio" name="pkMode" value="all"> Tout importer, nouvelles photos comprises (sauf celles décochées)</label>
+      <label><input type="radio" name="pkMode" value="selected"> Seulement les photos cochées</label>
+      <label><input type="checkbox" id="pkVideos"> Importer les vidéos</label>
+      <span style="margin-left:auto"><button type="button" id="pkAll">Tout cocher</button> <button type="button" id="pkNone">Tout décocher</button></span>
+    </div>
+    <div class="pick-grid" id="pkGrid"></div>
+    <div class="row" style="justify-content:flex-end">
+      <button type="button" id="pkCancel">Annuler</button><button type="button" class="primary" id="pkSave">Enregistrer</button></div>
   </div>
 </div>
 
@@ -216,7 +262,10 @@ function renderAlbum() {
       <span class="txt">${a.icloud.syncing ? '<span class="spin">⟳</span> Synchronisation avec iCloud en cours…'
         : `☁️ Synchronisé avec l'album partagé iCloud « ${esc(a.icloud.title || '')} » · ${a.icloud.count} fichier(s) · ${a.icloud.lastSync ? 'dernière synchro ' + ago(a.icloud.lastSync) : 'pas encore synchronisé'}`}
         ${a.icloud.lastError ? `<br><span class="err">⚠ ${esc(a.icloud.lastError)}</span>` : ''}
-        <br><span class="muted" style="font-size:12px">Vérifié toutes les 15 min : les photos ajoutées ou retirées dans iCloud le sont aussi ici.</span></span>
+        <br><span class="muted" style="font-size:12px">${a.icloud.mode === 'selected'
+          ? 'Seulement les photos choisies'
+          : 'Tout l’album : les photos ajoutées ou retirées dans iCloud le sont aussi ici'}${a.icloud.videos ? '' : ' · sans les vidéos'} · vérifié toutes les 15 min.</span></span>
+      <button id="icloudPick">Choisir les photos…</button>
       <button id="icloudSync" ${a.icloud.syncing ? 'disabled' : ''}>Synchroniser maintenant</button>
       <button id="icloudUnlink" class="danger">Délier</button>
     </div>` : ''}
@@ -246,6 +295,7 @@ function renderAlbum() {
   drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); upload([...e.dataTransfer.files]); };
 
   if (a.icloud) {
+    $('#icloudPick').onclick = () => openPicker(a.name);
     $('#icloudSync').onclick = async () => { await api('POST', `/api/icloud/${encodeURIComponent(a.name)}/sync`); setTimeout(() => loadAlbums(), 500); };
     $('#icloudUnlink').onclick = async () => {
       if (!confirm('Arrêter la synchronisation avec iCloud ? Les photos déjà téléchargées restent dans l’album.')) return;
@@ -274,13 +324,72 @@ function renderAlbum() {
   });
 }
 
-$('#icloudImport').onclick = async () => {
-  const url = prompt('Collez le lien de partage de l’album iCloud.\n\nSur l’iPhone : Photos → l’album partagé → bouton de partage (ou « Personnes ») → « Copier le lien ».\nLe lien ressemble à https://photos.icloud.com/shared/album/… (ou, sur les anciens albums, https://www.icloud.com/sharedalbum/#…).\n\nVous pouvez importer autant d’albums que vous voulez.', '');
-  if (!url || !url.trim()) return;
+// ---- import d'un album iCloud
+$('#icloudImport').onclick = () => {
+  $('#icForm').reset(); $('#icWait').textContent = ''; $('#icOk').disabled = false;
+  $('#icDialog').classList.remove('hidden'); $('#icUrl').focus();
+};
+$('#icCancel').onclick = () => $('#icDialog').classList.add('hidden');
+$('#icForm').onsubmit = async e => {
+  e.preventDefault();
+  const mode = $('#icForm').querySelector('[name=icMode]:checked').value;
+  $('#icOk').disabled = true; $('#icWait').textContent = 'Lecture de l’album…';
   try {
-    const r = await api('POST', '/api/icloud', { url });
-    toast(`Album « ${r.name} » ajouté : ${r.photos} fichier(s) à télécharger`);
-    loadAlbums(r.name);
+    const r = await api('POST', '/api/icloud', { url: $('#icUrl').value, mode, videos: $('#icVideos').checked });
+    $('#icDialog').classList.add('hidden');
+    await loadAlbums(r.name);
+    if (mode === 'selected') openPicker(r.name);
+    else toast(`Album « ${r.name} » ajouté : ${r.photos} fichier(s) à télécharger`);
+  } catch (err) { $('#icWait').textContent = ''; $('#icOk').disabled = false; alert(err.message); }
+};
+
+// ---- choix des photos d'un album iCloud
+let pick = null;
+async function openPicker(name) {
+  pick = { name, items: [] };
+  $('#pkTitle').textContent = `Photos de « ${name} »`;
+  $('#pkGrid').innerHTML = '<div class="muted">Chargement des vignettes depuis iCloud…</div>';
+  $('#pkCount').textContent = '';
+  $('#picker').classList.remove('hidden');
+  try {
+    const c = await api('GET', `/api/icloud/${encodeURIComponent(name)}/catalog`);
+    if (!pick || pick.name !== name) return;
+    pick.items = c.items;
+    $('#picker').querySelector(`[name=pkMode][value=${c.mode === 'selected' ? 'selected' : 'all'}]`).checked = true;
+    $('#pkVideos').checked = c.videos;
+    renderPicker();
+  } catch (e) { $('#pkGrid').innerHTML = `<div class="err">⚠ ${esc(e.message)}</div>`; }
+}
+function renderPicker() {
+  const vids = $('#pkVideos').checked;
+  $('#pkGrid').innerHTML = pick.items.map((it, i) => `
+    <div class="pick ${it.checked ? 'on' : ''} ${it.video && !vids ? 'novid' : ''}" data-i="${i}">
+      ${it.thumb ? `<img src="${esc(it.thumb)}" loading="lazy" alt="" referrerpolicy="no-referrer">` : ''}
+      <input type="checkbox" ${it.checked ? 'checked' : ''} tabindex="-1">
+      <span class="tag">${it.video ? '▶ ' : ''}${esc(fmtDate(it.date) || '')}${it.imported ? ' · ✓' : ''}</span>
+    </div>`).join('') || '<div class="muted">Album vide.</div>';
+  const n = pick.items.filter(it => it.checked && (vids || !it.video)).length;
+  $('#pkCount').textContent = `${n} / ${pick.items.length} à importer · ✓ = déjà téléchargée`;
+  $('#pkGrid').querySelectorAll('.pick').forEach(el => el.onclick = () => {
+    const it = pick.items[el.dataset.i]; it.checked = !it.checked; renderPicker();
+  });
+}
+$('#pkVideos').onchange = () => renderPicker();
+$('#pkAll').onclick = () => { pick.items.forEach(it => it.checked = true); renderPicker(); };
+$('#pkNone').onclick = () => { pick.items.forEach(it => it.checked = false); renderPicker(); };
+$('#pkCancel').onclick = () => { pick = null; $('#picker').classList.add('hidden'); };
+$('#pkSave').onclick = async () => {
+  try {
+    await api('PUT', '/api/icloud/' + encodeURIComponent(pick.name), {
+      mode: $('#picker').querySelector('[name=pkMode]:checked').value,
+      videos: $('#pkVideos').checked,
+      checked: pick.items.filter(it => it.checked).map(it => it.id),
+      seen: pick.items.map(it => it.id),
+    });
+    const name = pick.name; pick = null;
+    $('#picker').classList.add('hidden');
+    toast('Sélection enregistrée : synchronisation en cours');
+    setTimeout(() => loadAlbums(name), 600);
   } catch (e) { alert(e.message); }
 };
 
@@ -412,7 +521,11 @@ async function loadDevices() {
         <label>Cadrage<select name="fit">
           <option value="contain" ${d.fit === 'contain' ? 'selected' : ''}>Photo entière</option>
           <option value="cover" ${d.fit === 'cover' ? 'selected' : ''}>Remplir l’écran</option></select></label>
-        <label class="inline"><input type="checkbox" name="shuffle" ${d.shuffle ? 'checked' : ''}> Ordre aléatoire</label>
+        <label>Ordre des photos<select name="order">
+          <option value="random" ${d.order === 'random' ? 'selected' : ''}>Aléatoire</option>
+          <option value="oldest" ${d.order === 'oldest' ? 'selected' : ''}>Chronologique (plus anciennes d’abord)</option>
+          <option value="newest" ${d.order === 'newest' ? 'selected' : ''}>Plus récentes d’abord</option></select></label>
+        <label class="inline"><input type="checkbox" name="showVideos" ${d.showVideos !== false ? 'checked' : ''}> Afficher les vidéos</label>
         <label class="inline"><input type="checkbox" name="showCaption" ${d.showCaption ? 'checked' : ''}> Date et lieu des photos</label>
         <label class="inline"><input type="checkbox" name="videoSound" ${d.videoSound ? 'checked' : ''}> Son des vidéos</label>
       </div></fieldset>
@@ -447,7 +560,7 @@ async function loadDevices() {
       try {
         const r = await api('PUT', '/api/devices/' + f.dataset.id, {
           name: fd.get('name'), albums: fd.getAll('album'), interval: Math.max(3, Math.min(86400, Math.round(+fd.get('ivalue') * +fd.get('iunit')))),
-          fit: fd.get('fit'), shuffle: fd.has('shuffle'), showCaption: fd.has('showCaption'),
+          fit: fd.get('fit'), order: fd.get('order'), showVideos: fd.has('showVideos'), showCaption: fd.has('showCaption'),
           videoSound: fd.has('videoSound'), showClock: fd.has('showClock'), weatherPlace: fd.get('weatherPlace'),
           sleepStart: fd.get('sleepStart'), sleepEnd: fd.get('sleepEnd'),
           nightMode: fd.get('nightMode'), nightDim: +fd.get('nightDim'),

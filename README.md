@@ -71,12 +71,18 @@ Installez Python 3, puis double-cliquez sur `demarrer.bat`. Au premier lancement
   (`https://www.icloud.com/sharedalbum/#…`) fonctionnent tous les deux. Vous pouvez importer autant d'albums que vous voulez.
   L'album est vérifié toutes les 15 minutes : les photos ajoutées ou retirées dans iCloud le sont aussi sur le cadre.
   Une photo supprimée dans l'admin n'est pas téléchargée à nouveau.
+  - À l'import, choisissez **Tout importer** (les nouvelles photos arrivent seules) ou **Choisir les photos**
+    (vignettes à cocher ; les nouvelles ne sont pas ajoutées sans vous), et si les **vidéos** doivent être importées.
+    Le bouton « Choisir les photos… » de l'album permet de changer d'avis à tout moment.
   - Nouveau format : photos **originales**, avec leur date. Les photos HEIC sont prises en JPEG et les vidéos en version compatible quand Apple les fournit.
   - Ancien format : qualité « album partagé » (environ 2048 px), avec le prénom de la personne qui a ajouté la photo et sa légende.
   - *Limites* : ces interfaces sont celles des pages web d'Apple, non officielles, et peuvent changer.
     Le lieu n'est affiché que si la photo contient encore ses coordonnées GPS.
 
 ### Appareils
+
+Pour chaque appareil : **ordre des photos** (aléatoire, chronologique ou plus récentes d'abord, d'après la date de prise de vue)
+et **Afficher les vidéos** (décochez pour n'afficher que les photos de ses albums).
 Chaque appareil apparaît dans l'onglet **Appareils** dès sa première connexion. Il garde son identité grâce à son adresse
 `…/frame?id=…`, au stockage du navigateur et à un cookie. On y règle :
 - les **albums affichés** ;
