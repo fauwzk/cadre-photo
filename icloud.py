@@ -28,6 +28,7 @@ EXT_BY_TYPE = {
     "image/webp": ".webp", "image/heic": ".heic", "image/heif": ".heic",
     "video/mp4": ".mp4", "video/quicktime": ".mov", "video/x-m4v": ".m4v",
 }
+VIDEO_UTIS = {"com.apple.quicktime-movie", "public.mpeg-4", "com.apple.m4v-video", "public.movie", "public.avi"}
 EXT_BY_UTI = {
     "public.jpeg": ".jpg", "public.png": ".png", "public.heic": ".heic", "public.heif": ".heic",
     "com.compuserve.gif": ".gif", "org.webmproject.webp": ".webp",
@@ -142,13 +143,14 @@ class CloudKitSource:
 
     def _item(self, guid, af, mf):
         uti = (mf.get("itemType") or {}).get("value", "")
-        video = "movie" in uti or "mpeg" in uti or "resVidFullRes" in mf or "resVidMedRes" in mf
-        if video:  # versions converties (lisibles partout) avant l'original
-            choices = [(mf, "resVidFullRes"), (mf, "resVidMedRes"), (mf, "resOriginalRes"), (mf, "resVidSmallRes")]
-        elif "heic" in uti or "heif" in uti:  # HEIC illisible sur Android : JPEG d'abord
-            choices = [(af, "resJPEGFullRes"), (mf, "resJPEGFullRes"), (mf, "resOriginalRes")]
-        else:  # photo retouchée (version de l'asset) puis originale
-            choices = [(af, "resJPEGFullRes"), (mf, "resOriginalRes"), (mf, "resJPEGFullRes")]
+        # Une « Live Photo » contient aussi un petit clip (resVid…) : seul le type du fichier dit si c'est une vidéo.
+        video = uti in VIDEO_UTIS or "movie" in uti or "video" in uti
+        if video:  # MP4 720p (lisible partout) avant les versions plus lourdes
+            choices = [(mf, "resVidMedRes"), (mf, "resVidLargeRes"), (mf, "resOriginalRes"), (mf, "resVidSmallRes")]
+        elif uti in ("public.jpeg", "public.png", "com.compuserve.gif"):  # retouchée puis originale
+            choices = [(af, "resJPEGFullRes"), (mf, "resOriginalRes"), (mf, "resJPEGMedRes")]
+        else:  # HEIC et autres : illisibles par beaucoup de navigateurs -> version JPEG d'Apple
+            choices = [(af, "resJPEGFullRes"), (mf, "resJPEGFullRes"), (mf, "resJPEGMedRes"), (mf, "resOriginalRes")]
         for fields, name in choices:
             res = (fields.get(name) or {}).get("value")
             if isinstance(res, dict) and res.get("downloadURL"):
@@ -289,7 +291,7 @@ def _download(url, folder, base, ext_hint, is_video):
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(req, timeout=120) as r:
         ctype = (r.headers.get("Content-Type") or "").split(";")[0].strip().lower()
-        ext = EXT_BY_TYPE.get(ctype) or ext_hint
+        ext = ext_hint or EXT_BY_TYPE.get(ctype)  # le type annoncé par Apple est parfois faux (JPEG « image/heic »)
         if not ext:
             m = re.search(r"\.(jpe?g|png|heic|gif|webp|mp4|mov|m4v)(?:\?|$)", url, re.I)
             ext = "." + m.group(1).lower().replace("jpeg", "jpg") if m else (".mp4" if is_video else ".jpg")
