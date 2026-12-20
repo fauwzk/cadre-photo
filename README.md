@@ -88,6 +88,20 @@ et **Afficher les vidéos** (décochez pour n'afficher que les photos de ses alb
 synchro iCloud), le cadre affiche un petit message, joue un léger son, puis les montre en premier. Les deux se désactivent
 par appareil. Le son n'est joué qu'après un premier appui sur l'écran du cadre (règle des navigateurs), et jamais en mode nuit.
 
+**Ordre « Album par album »** : les albums de l'appareil passent l'un après l'autre, tirés au hasard, avec les photos de chacun
+dans l'ordre chronologique ; le nom de l'album s'affiche en haut à gauche.
+
+**Police** : moderne, classique, arrondie, étroite, machine à écrire ou manuscrite (polices de l'appareil : le rendu varie un peu
+entre iPhone et Android).
+
+**Orientation** : « Automatique » suit l'appareil quand on le tourne (le verrou de rotation doit être désactivé).
+Si l'appareil reste bloqué dans un sens (support, verrou de rotation), choisissez Paysage ou Portrait : l'affichage est
+tourné par le cadre lui-même ; « sens inverse » tourne de l'autre côté. L'admin affiche la zone utilisée par chaque appareil.
+
+**Mode nuit** : en « Horloge seule », l'horloge change de place chaque minute (protège les écrans OLED) et sa luminosité est
+réglable ; en « Photos assombries », l'heure reste à pleine luminosité. Une page web ne peut pas régler le rétroéclairage :
+baissez aussi la luminosité de l'appareil si besoin.
+
 **Son des vidéos** : « Coupé, activé en touchant l'écran » (par défaut), « Toujours coupé » ou « Activé dès le début ».
 Chaque appareil apparaît dans l'onglet **Appareils** dès sa première connexion. Il garde son identité grâce à son adresse
 `…/frame?id=…`, au stockage du navigateur et à un cookie. On y règle :

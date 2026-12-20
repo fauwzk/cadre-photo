@@ -59,7 +59,9 @@ DEFAULT_DEVICE = {
     "name": "Nouvel appareil",
     "albums": [],
     "interval": 10,        # secondes par photo
-    "order": "random",     # random = aléatoire, oldest = plus anciennes d'abord, newest = plus récentes d'abord
+    "order": "random",     # random, oldest, newest, albums = album par album (albums au hasard, nom affiché)
+    "font": "system",      # system, serif, rounded, mono, condensed, script
+    "orientation": "auto", # auto = suit l'appareil ; portrait, portrait2, landscape, landscape2 = forcé (2 = sens inverse)
     "showVideos": True,    # afficher les vidéos des albums choisis
     "fit": "contain",      # contain = photo entière, cover = remplit l'écran
     "showClock": False,    # heure + date de l'appareil
@@ -72,6 +74,7 @@ DEFAULT_DEVICE = {
     "sleepEnd": "",        # fin du mode nuit, ex. "07:00"
     "nightMode": "black",  # black = écran noir, clock = horloge seule, dim = photos assombries
     "nightDim": 30,        # luminosité des photos en mode « dim » (%)
+    "nightClockLevel": 55, # luminosité de l'horloge en mode « clock » (%)
 }
 
 lock = threading.Lock()
@@ -813,11 +816,17 @@ class Handler(BaseHTTPRequestHandler):
                     elif k == "videoSound":
                         v = v if v in ("muted", "tap", "on") else "tap"
                     elif k == "order":
-                        v = v if v in ("random", "oldest", "newest") else "random"
+                        v = v if v in ("random", "oldest", "newest", "albums") else "random"
+                    elif k == "font":
+                        v = v if v in ("system", "serif", "rounded", "mono", "condensed", "script") else "system"
+                    elif k == "orientation":
+                        v = v if v in ("auto", "portrait", "portrait2", "landscape", "landscape2") else "auto"
                     elif k == "nightMode":
                         v = v if v in ("black", "clock", "dim") else "black"
                     elif isinstance(default, bool):
                         v = bool(v)
+                    elif k == "nightClockLevel":
+                        v = max(5, min(100, int(v or 55)))
                     elif isinstance(default, int):
                         v = max(5, min(90, int(v or 30)))
                     elif isinstance(default, str):
@@ -906,9 +915,12 @@ class Handler(BaseHTTPRequestHandler):
                         continue
                     items.append({"url": it["url"], "type": it["type"], "album": name, "date": it.get("date"),
                                   "place": it.get("place"), "by": it.get("by"), "caption": it.get("caption")})
-        if cfg["order"] in ("oldest", "newest"):  # par date de prise de vue (sans date : à la fin)
+        if cfg["order"] in ("oldest", "newest", "albums"):  # par date de prise de vue (sans date : à la fin)
             dated = sorted((i for i in items if i["date"]), key=lambda i: i["date"], reverse=cfg["order"] == "newest")
             items = dated + [i for i in items if not i["date"]]
+            if cfg["order"] == "albums":  # regroupées par album (le cadre tire les albums au hasard)
+                rank = {n: k for k, n in enumerate(cfg["albums"])}
+                items.sort(key=lambda i: rank.get(i["album"], 0))
         payload = {"config": cfg, "items": items}
         payload["version"] = hashlib.md5(json.dumps(payload, sort_keys=True).encode()).hexdigest()
         payload["weather"] = get_weather(cfg["weather"]) if cfg.get("weather") else None

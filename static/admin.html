@@ -534,11 +534,18 @@ async function loadDevices() {
         <label>Ordre des photos<select name="order">
           <option value="random" ${d.order === 'random' ? 'selected' : ''}>Aléatoire</option>
           <option value="oldest" ${d.order === 'oldest' ? 'selected' : ''}>Plus anciennes d’abord</option>
-          <option value="newest" ${d.order === 'newest' ? 'selected' : ''}>Plus récentes d’abord</option></select></label>
+          <option value="newest" ${d.order === 'newest' ? 'selected' : ''}>Plus récentes d’abord</option>
+          <option value="albums" ${d.order === 'albums' ? 'selected' : ''}>Album par album (au hasard, nom affiché)</option></select></label>
         <label>Son des vidéos<select name="videoSound">
           <option value="tap" ${d.videoSound === 'tap' ? 'selected' : ''}>En touchant l’écran</option>
           <option value="muted" ${d.videoSound === 'muted' ? 'selected' : ''}>Toujours coupé</option>
           <option value="on" ${d.videoSound === 'on' ? 'selected' : ''}>Dès le début</option></select></label>
+        <label>Police<select name="font">${[['system', 'Moderne (système)'], ['serif', 'Classique (serif)'], ['rounded', 'Arrondie'],
+            ['condensed', 'Étroite'], ['mono', 'Machine à écrire'], ['script', 'Manuscrite']].map(([v, l]) =>
+            `<option value="${v}" ${(d.font || 'system') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label>Orientation<select name="orientation">${[['auto', 'Automatique (suit l’appareil)'], ['landscape', 'Paysage'],
+            ['landscape2', 'Paysage, sens inverse'], ['portrait', 'Portrait'], ['portrait2', 'Portrait, sens inverse']].map(([v, l]) =>
+            `<option value="${v}" ${(d.orientation || 'auto') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <div class="ticks">
           <label class="inline"><input type="checkbox" name="showVideos" ${d.showVideos !== false ? 'checked' : ''}> Afficher les vidéos</label>
           <label class="inline"><input type="checkbox" name="showCaption" ${d.showCaption ? 'checked' : ''}> Afficher la date et le lieu des photos</label>
@@ -559,8 +566,10 @@ async function loadDevices() {
           <option value="black" ${d.nightMode === 'black' ? 'selected' : ''}>Écran noir</option>
           <option value="clock" ${d.nightMode === 'clock' ? 'selected' : ''}>Horloge seule</option>
           <option value="dim" ${d.nightMode === 'dim' ? 'selected' : ''}>Photos assombries</option></select></label>
-        <label class="dimrow full">Luminosité : <b class="dimval">${d.nightDim} %</b>
+        <label class="dimrow full">Luminosité des photos : <b class="dimval">${d.nightDim} %</b>
           <input type="range" name="nightDim" min="5" max="90" step="5" value="${d.nightDim}"></label>
+        <label class="clockrow full">Luminosité de l’horloge : <b class="clockval">${d.nightClockLevel || 55} %</b>
+          <input type="range" name="nightClockLevel" min="5" max="100" step="5" value="${d.nightClockLevel || 55}"></label>
       </div></fieldset>
       <div class="actions"><span class="saved"></span>
         <button type="button" class="danger" data-act="del">Retirer</button>
@@ -578,10 +587,10 @@ async function loadDevices() {
       try {
         const r = await api('PUT', '/api/devices/' + f.dataset.id, {
           name: fd.get('name'), albums: fd.getAll('album'), interval: Math.max(3, Math.min(86400, Math.round(+fd.get('ivalue') * +fd.get('iunit')))),
-          fit: fd.get('fit'), order: fd.get('order'), showVideos: fd.has('showVideos'), showCaption: fd.has('showCaption'),
+          fit: fd.get('fit'), order: fd.get('order'), font: fd.get('font'), orientation: fd.get('orientation'), showVideos: fd.has('showVideos'), showCaption: fd.has('showCaption'),
           videoSound: fd.get('videoSound'), notifyNew: fd.has('notifyNew'), notifySound: f.querySelector('[name=notifySound]').checked, showClock: fd.has('showClock'), weatherPlace: fd.get('weatherPlace'),
           sleepStart: fd.get('sleepStart'), sleepEnd: fd.get('sleepEnd'),
-          nightMode: fd.get('nightMode'), nightDim: +fd.get('nightDim'),
+          nightMode: fd.get('nightMode'), nightDim: +fd.get('nightDim'), nightClockLevel: +fd.get('nightClockLevel'),
         });
         $('.resolved', f).textContent = r.weatherLabel ? '→ ' + r.weatherLabel : '';
         if (pv && pv.id === f.dataset.id) $('#pvFrame').src = $('#pvFrame').src; // aperçu à jour
@@ -590,7 +599,9 @@ async function loadDevices() {
     };
     const range = $('[name=nightDim]', f), mode = $('[name=nightMode]', f);
     range.oninput = () => $('.dimval', f).textContent = range.value + ' %';
-    const showDim = () => $('.dimrow', f).style.display = mode.value === 'dim' ? '' : 'none';
+    const showDim = () => { $('.dimrow', f).style.display = mode.value === 'dim' ? '' : 'none';
+      $('.clockrow', f).style.display = mode.value === 'clock' ? '' : 'none'; };
+    $('[name=nightClockLevel]', f).oninput = e => $('.clockval', f).textContent = e.target.value + ' %';
     mode.onchange = showDim; showDim();
     $('[data-act=copy]', f).onclick = () => copyText($('.link code', f).textContent);
     $('[data-act=reload]', f).onclick = async () => {
