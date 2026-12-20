@@ -12,7 +12,9 @@
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: #fff;
     font-family: -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-user-select: none; user-select: none;
-    -webkit-tap-highlight-color: transparent; cursor: none; }
+    -webkit-tap-highlight-color: transparent; cursor: default; }
+  /* curseur masqué dès que la souris ne bouge plus (PC, tablette avec souris) */
+  html.nocursor, html.nocursor * { cursor: none !important; }
   .layer { position: fixed; top: 0; left: 0; right: 0; bottom: 0; opacity: 0; transition: opacity 1.2s ease;
     display: flex; align-items: center; justify-content: center; -webkit-transform: translateZ(0); transform: translateZ(0); }
   .layer.on { opacity: 1; }
@@ -566,12 +568,12 @@
   var overlay = $('overlay'), hideT;
   function showOverlay() {
     $('devInfo').textContent = items.length + ' média(s) · ' + (pos + 1) + '/' + order.length + ' · id ' + (deviceId || '?');
-    overlay.classList.add('show'); document.body.classList.add('ui'); document.body.style.cursor = 'default';
+    overlay.classList.add('show'); document.body.classList.add('ui');
     clearTimeout(hideT);
     hideT = setTimeout(hideOverlay, 5000);
   }
   function hideOverlay() {
-    overlay.classList.remove('show'); document.body.classList.remove('ui'); document.body.style.cursor = 'none';
+    overlay.classList.remove('show'); document.body.classList.remove('ui');
   }
   document.addEventListener('click', function (e) {
     keepAwake();
@@ -587,6 +589,17 @@
   $('bNext').onclick = function () { showOverlay(); next(); };
   $('bPrev').onclick = function () { showOverlay(); next(true); };
   $('bReload').onclick = function () { location.reload(); };
+  // le curseur réapparaît quand la souris bouge, puis disparaît après 2 s d'immobilité
+  var root = document.documentElement, curT = null, lastXY = '';
+  root.classList.add('nocursor');
+  document.addEventListener('mousemove', function (e) {
+    var xy = e.screenX + ',' + e.screenY;
+    if (xy === lastXY) return; // certains navigateurs envoient des mouvements fantômes
+    lastXY = xy;
+    root.classList.remove('nocursor');
+    clearTimeout(curT);
+    curT = setTimeout(function () { root.classList.add('nocursor'); }, 2000);
+  });
   $('bNight').onclick = function () {
     var on = !(config && config.nightEnabled !== false);
     showOverlay();
