@@ -102,8 +102,11 @@ tourné par le cadre lui-même ; « sens inverse » tourne de l'autre côté. L'
 réglable ; en « Photos assombries », l'heure reste à pleine luminosité. Une page web ne peut pas régler le rétroéclairage :
 baissez aussi la luminosité de l'appareil si besoin.
 
-**Notifications** : son (carillon, clochette, doux, bulle, trois notes), volume, durée du pop-up, et bouton
-« Tester sur l'appareil ».
+**Taille du texte** (petite à très grande) et **disposition** : classique (date à gauche, heure à droite), inversée,
+heure en haut, centrée (heure en haut, date en bas) ou minimale (heure seule). Le bouton « Aperçu » montre le résultat.
+
+**Notifications** : son (carillon, clochette, doux, bulle, trois notes), volume, durée du pop-up, bouton ▶ pour écouter le son dans l'admin, bouton
+« Tester sur l'appareil », et pop-up « Réglages mis à jour » sur l'appareil après chaque enregistrement (désactivable).
 
 **Sur le cadre**, le bouton 🌙 / ☀️ des commandes (touchez l'écran) active ou désactive le mode nuit de l'appareil.
 

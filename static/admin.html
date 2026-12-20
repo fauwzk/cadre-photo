@@ -546,6 +546,12 @@ async function loadDevices() {
         <label>Police<select name="font">${[['system', 'Moderne (système)'], ['serif', 'Classique (serif)'], ['rounded', 'Arrondie'],
             ['condensed', 'Étroite'], ['mono', 'Machine à écrire'], ['script', 'Manuscrite']].map(([v, l]) =>
             `<option value="${v}" ${(d.font || 'system') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label>Taille du texte<select name="textSize">${[['s', 'Petite'], ['m', 'Normale'], ['l', 'Grande'], ['xl', 'Très grande']].map(([v, l]) =>
+            `<option value="${v}" ${(d.textSize || 'm') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label>Disposition<select name="layout">${[['classic', 'Classique'],
+            ['mirror', 'Inversée'], ['top', 'Heure en haut'],
+            ['center', 'Centrée'], ['minimal', 'Minimale (heure seule)']].map(([v, l]) =>
+            `<option value="${v}" ${(d.layout || 'classic') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <label>Orientation<select name="orientation">${[['auto', 'Automatique (suit l’appareil)'], ['landscape', 'Paysage'],
             ['landscape2', 'Paysage, sens inverse'], ['portrait', 'Portrait'], ['portrait2', 'Portrait, sens inverse']].map(([v, l]) =>
             `<option value="${v}" ${(d.orientation || 'auto') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -557,11 +563,13 @@ async function loadDevices() {
       <fieldset><legend>Notifications</legend><div class="opts">
         <div class="ticks">
           <label class="inline"><input type="checkbox" name="notifyNew" ${d.notifyNew !== false ? 'checked' : ''}> Signaler les nouvelles photos (pop-up)</label>
-          <label class="inline sub notifopt"><input type="checkbox" name="notifySound" ${d.notifySound !== false ? 'checked' : ''}> avec un son</label>
+          <label class="inline"><input type="checkbox" name="notifySettings" ${d.notifySettings !== false ? 'checked' : ''}> Signaler chaque enregistrement des réglages</label>
+          <label class="inline notifopt"><input type="checkbox" name="notifySound" ${d.notifySound !== false ? 'checked' : ''}> Jouer un son avec les notifications</label>
         </div>
-        <label class="notifopt">Son<select name="notifyTone">${[['chime', 'Carillon'], ['bell', 'Clochette'], ['soft', 'Doux'],
+        <label class="notifopt">Son <span class="row" style="flex-wrap:nowrap;gap:6px"><select name="notifyTone" style="flex:1">${[['chime', 'Carillon'], ['bell', 'Clochette'], ['soft', 'Doux'],
           ['pop', 'Bulle'], ['triple', 'Trois notes']].map(([v, l]) =>
-          `<option value="${v}" ${(d.notifyTone || 'chime') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          `<option value="${v}" ${(d.notifyTone || 'chime') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+          <button type="button" data-act="listen" title="Écouter ici">▶</button></span></label>
         <label class="notifopt">Durée du pop-up<select name="notifyDuration">${[4, 8, 15, 30, 60].map(n =>
           `<option value="${n}" ${(d.notifyDuration || 8) === n ? 'selected' : ''}>${n} secondes</option>`).join('')}</select></label>
         <label class="full notifopt">Volume : <b class="volval">${d.notifyVolume || 60} %</b>
@@ -597,12 +605,15 @@ async function loadDevices() {
 
   box.querySelectorAll('form.dev').forEach(f => {
     const notif = () => {
-      const on = $('[name=notifyNew]', f).checked, snd = on && $('[name=notifySound]', f).checked;
+      const on = $('[name=notifyNew]', f).checked || $('[name=notifySettings]', f).checked, snd = on && $('[name=notifySound]', f).checked;
       f.querySelectorAll('.notifopt').forEach(el => el.style.display = on ? '' : 'none');
       $('[name=notifyTone]', f).disabled = $('[name=notifyVolume]', f).disabled = !snd;
     };
-    $('[name=notifyNew]', f).onchange = $('[name=notifySound]', f).onchange = notif; notif();
+    $('[name=notifyNew]', f).onchange = $('[name=notifySound]', f).onchange = $('[name=notifySettings]', f).onchange = notif; notif();
+    $('[data-act=listen]', f).onclick = () => playTone($('[name=notifyTone]', f).value, +$('[name=notifyVolume]', f).value);
+    $('[name=notifyTone]', f).addEventListener('change', () => playTone($('[name=notifyTone]', f).value, +$('[name=notifyVolume]', f).value));
     $('[name=notifyVolume]', f).oninput = e => $('.volval', f).textContent = e.target.value + ' %';
+    $('[name=notifyVolume]', f).onchange = () => playTone($('[name=notifyTone]', f).value, +$('[name=notifyVolume]', f).value);
     $('[data-act=testnotif]', f).onclick = async () => {
       await api('POST', `/api/devices/${f.dataset.id}/test-notify`);
       toast('Notification de test envoyée : elle s’affiche sur l’appareil sous 30 s');
@@ -614,9 +625,9 @@ async function loadDevices() {
       try {
         const r = await api('PUT', '/api/devices/' + f.dataset.id, {
           name: fd.get('name'), albums: fd.getAll('album'), interval: Math.max(3, Math.min(86400, Math.round(+fd.get('ivalue') * +fd.get('iunit')))),
-          fit: fd.get('fit'), order: fd.get('order'), font: fd.get('font'), orientation: fd.get('orientation'), showVideos: fd.has('showVideos'), showCaption: fd.has('showCaption'),
+          fit: fd.get('fit'), order: fd.get('order'), font: fd.get('font'), textSize: fd.get('textSize'), layout: fd.get('layout'), orientation: fd.get('orientation'), showVideos: fd.has('showVideos'), showCaption: fd.has('showCaption'),
           videoSound: fd.get('videoSound'), notifyNew: fd.has('notifyNew'), notifySound: $('[name=notifySound]', f).checked,
-          notifyTone: $('[name=notifyTone]', f).value, notifyVolume: +$('[name=notifyVolume]', f).value, notifyDuration: +fd.get('notifyDuration'), showClock: fd.has('showClock'), weatherPlace: fd.get('weatherPlace'),
+          notifySettings: fd.has('notifySettings'), notifyTone: $('[name=notifyTone]', f).value, notifyVolume: +$('[name=notifyVolume]', f).value, notifyDuration: +fd.get('notifyDuration'), showClock: fd.has('showClock'), weatherPlace: fd.get('weatherPlace'),
           nightEnabled: fd.has('nightEnabled'), sleepStart: fd.get('sleepStart'), sleepEnd: fd.get('sleepEnd'),
           nightMode: fd.get('nightMode'), nightDim: +fd.get('nightDim'), nightClockLevel: +fd.get('nightClockLevel'),
         });
@@ -650,6 +661,32 @@ async function loadDevices() {
 
 // Résolution réelle = taille en points (CSS) × densité de pixels de l'écran
 function dims(str) { const m = /(\d+)\D+(\d+)/.exec(str || ''); return m ? [+m[1], +m[2]] : null; }
+// ---------- écoute des sons de notification (identiques à ceux du cadre)
+const TONES = {
+  chime: { wave: 'sine', notes: [[880, 0, .6], [1318.5, .16, .7]] },
+  bell: { wave: 'sine', notes: [[1046.5, 0, 1.6], [2093, 0, .9], [3136, 0, .5]] },
+  pop: { wave: 'triangle', notes: [[660, 0, .12], [990, .09, .18]] },
+  soft: { wave: 'sine', notes: [[523.3, 0, .9], [659.3, .22, 1.1]] },
+  triple: { wave: 'sine', notes: [[784, 0, .35], [988, .14, .35], [1175, .28, .6]] },
+};
+let audioCtx = null;
+function playTone(name, volume) {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return toast('Ce navigateur ne sait pas jouer de son');
+  audioCtx = audioCtx || new AC();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const tone = TONES[name] || TONES.chime, vol = Math.max(.1, Math.min(1, (volume || 60) / 100)) * .45, t = audioCtx.currentTime + .02;
+  tone.notes.forEach(([freq, start, dur]) => {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = tone.wave; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t + start);
+    g.gain.exponentialRampToValueAtTime(vol, t + start + .02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + start + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t + start); o.stop(t + start + dur + .05);
+  });
+}
+
 function deviceModel(ua) {
   ua = ua || '';
   let m;

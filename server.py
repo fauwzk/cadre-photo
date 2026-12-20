@@ -61,6 +61,8 @@ DEFAULT_DEVICE = {
     "interval": 10,        # secondes par photo
     "order": "random",     # random, oldest, newest, albums = album par album (albums au hasard, nom affiché)
     "font": "system",      # system, serif, rounded, mono, condensed, script
+    "textSize": "m",       # s, m, l, xl
+    "layout": "classic",   # classic, mirror, top, center, minimal
     "orientation": "auto", # auto = suit l'appareil ; portrait, portrait2, landscape, landscape2 = forcé (2 = sens inverse)
     "showVideos": True,    # afficher les vidéos des albums choisis
     "fit": "contain",      # contain = photo entière, cover = remplit l'écran
@@ -71,6 +73,7 @@ DEFAULT_DEVICE = {
     "notifyNew": True,     # pop-up quand des photos arrivent
     "notifySound": True,   # petit son avec le pop-up
     "notifyTone": "chime", # chime, bell, pop, soft, triple
+    "notifySettings": True, # pop-up « Réglages mis à jour » après chaque enregistrement
     "notifyVolume": 60,    # volume du son (%)
     "notifyDuration": 8,   # durée d'affichage du pop-up (s)
     "nightEnabled": True,  # mode nuit actif (avec les heures ci-dessous)
@@ -836,6 +839,10 @@ class Handler(BaseHTTPRequestHandler):
                         v = v if v in ("muted", "tap", "on") else "tap"
                     elif k == "order":
                         v = v if v in ("random", "oldest", "newest", "albums") else "random"
+                    elif k == "textSize":
+                        v = v if v in ("s", "m", "l", "xl") else "m"
+                    elif k == "layout":
+                        v = v if v in ("classic", "mirror", "top", "center", "minimal") else "classic"
                     elif k == "font":
                         v = v if v in ("system", "serif", "rounded", "mono", "condensed", "script") else "system"
                     elif k == "orientation":

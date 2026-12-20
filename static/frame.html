@@ -13,6 +13,17 @@
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: #fff;
     font-family: -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-user-select: none; user-select: none;
     -webkit-tap-highlight-color: transparent; cursor: default; }
+  /* dispositions */
+  body.layout-mirror .caption { left: auto; right: calc(3.5vmin + env(safe-area-inset-right)); text-align: right; }
+  body.layout-mirror #widget { right: auto; left: calc(3.5vmin + env(safe-area-inset-left)); text-align: left; }
+  body.layout-top #widget { bottom: auto; top: calc(3vmin + env(safe-area-inset-top)); }
+  body.layout-top .album { top: auto; bottom: calc(3vmin + env(safe-area-inset-bottom)); right: calc(3.5vmin + env(safe-area-inset-right)); left: auto; text-align: right; max-width: 40%; }
+  body.layout-center #widget { left: 0; right: 0; bottom: auto; top: calc(4vmin + env(safe-area-inset-top)); text-align: center; }
+  body.layout-center .caption { left: 6vmin; right: 6vmin; max-width: none; text-align: center; }
+  body.layout-center .album { max-width: 26%; }
+  body.layout-top.haswidget .layer::before, body.layout-center.haswidget .layer::before { display: block; height: 32%; }
+  body.layout-top #news, body.layout-center #news { top: 40%; }
+  body.layout-minimal .caption, body.layout-minimal #wDate, body.layout-minimal #wWeather small { display: none; }
   /* curseur masqué dès que la souris ne bouge plus (PC, tablette avec souris) */
   html.nocursor, html.nocursor * { cursor: none !important; }
   .layer { position: fixed; top: 0; left: 0; right: 0; bottom: 0; opacity: 0; transition: opacity 1.2s ease;
@@ -28,7 +39,7 @@
   body.font-mono #wTime, body.font-mono #nTime { letter-spacing: -.06em; }
   /* nom de l'album (ordre « album par album ») */
   .album { position: absolute; top: calc(3vmin + env(safe-area-inset-top)); left: calc(3.5vmin + env(safe-area-inset-left));
-    max-width: 70%; font-size: 3.2vmin; opacity: .92; display: none; }
+    max-width: 70%; font-size: calc(3.2vmin * var(--ts, 1)); opacity: .92; display: none; }
   body.showalbum .album { display: block; }
   .shadow { text-shadow: 0 0 1px rgba(0,0,0,.9), 0 1px 3px rgba(0,0,0,.8), 0 2px 14px rgba(0,0,0,.7); }
   /* voile sombre discret derrière les textes, pour rester lisible sur une photo claire */
@@ -44,16 +55,16 @@
   body.font-system #wTime, body:not([class*="font-"]) #wTime { font-weight: 200; }
   body.font-serif .caption, body.font-serif #wDate, body.font-serif #wWeather { font-weight: 500; }
   body.font-condensed .caption, body.font-condensed #wDate, body.font-condensed #wWeather, body.font-condensed .album { font-weight: 600; letter-spacing: .01em; }
-  body.font-mono .caption, body.font-mono #wDate, body.font-mono #wWeather, body.font-mono .album { font-size: 2.8vmin; font-weight: 500; }
+  body.font-mono .caption, body.font-mono #wDate, body.font-mono #wWeather, body.font-mono .album { font-size: calc(2.8vmin * var(--ts, 1)); font-weight: 500; }
   body.font-script #wTime, body.font-script #nTime { font-weight: 400; letter-spacing: 0; }
-  body.font-script .caption, body.font-script #wDate, body.font-script #wWeather, body.font-script .album { font-size: 3.9vmin; font-weight: 600; }
-  body.font-script .caption .place, body.font-script .caption .by { font-size: 3.4vmin; }
+  body.font-script .caption, body.font-script #wDate, body.font-script #wWeather, body.font-script .album { font-size: calc(3.9vmin * var(--ts, 1)); font-weight: 600; }
+  body.font-script .caption .place, body.font-script .caption .by { font-size: calc(3.4vmin * var(--ts, 1)); }
   body.font-rounded .caption, body.font-rounded #wDate, body.font-rounded #wWeather { font-weight: 500; }
 
   /* légende de la photo (dans chaque calque, elle suit le fondu) */
   .caption { position: absolute; left: calc(3.5vmin + env(safe-area-inset-left)); bottom: 3vmin; max-width: 55%;
-    font-size: 3.1vmin; line-height: 1.35; opacity: .92; }
-  .caption .place, .caption .by { font-size: 2.7vmin; opacity: .9; }
+    font-size: calc(3.1vmin * var(--ts, 1)); line-height: 1.35; opacity: .92; }
+  .caption .place, .caption .by { font-size: calc(2.7vmin * var(--ts, 1)); opacity: .9; }
   body.nocaption .caption { display: none; }
 
   /* heure, date, météo */
@@ -61,11 +72,11 @@
     display: none; -webkit-transform: translateZ(0); transform: translateZ(0); }
   body.haswidget #widget { display: block; }
   body.ui #widget { display: none; }
-  #wTime { font-size: 9vmin; font-weight: 200; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
-  #wDate { font-size: 3vmin; margin-top: .6vmin; }
-  #wWeather { font-size: 3vmin; margin-top: 1vmin; }
-  #wWeather .t { font-size: 4.4vmin; font-weight: 300; }
-  #wWeather small { opacity: .8; font-size: 2.5vmin; }
+  #wTime { font-size: calc(9vmin * var(--ts, 1)); font-weight: 200; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  #wDate { font-size: calc(3vmin * var(--ts, 1)); margin-top: .6vmin; }
+  #wWeather { font-size: calc(3vmin * var(--ts, 1)); margin-top: 1vmin; }
+  #wWeather .t { font-size: calc(4.4vmin * var(--ts, 1)); font-weight: 300; }
+  #wWeather small { opacity: .8; font-size: calc(2.5vmin * var(--ts, 1)); }
   body:not(.showclock) #wTime, body:not(.showclock) #wDate { display: none; }
 
   /* mode nuit */
@@ -74,8 +85,8 @@
   body.night-black #night, body.night-clock #night { display: flex; }
   body.night-dim #night { display: block; }
   #nBox { transition: transform 3s ease; }
-  #nTime { font-size: 22vmin; font-weight: 200; line-height: 1; font-variant-numeric: tabular-nums; display: none; }
-  #nInfo { font-size: 3.6vmin; margin-top: 2vmin; display: none; }
+  #nTime { font-size: calc(22vmin * var(--ts, 1)); font-weight: 200; line-height: 1; font-variant-numeric: tabular-nums; display: none; }
+  #nInfo { font-size: calc(3.6vmin * var(--ts, 1)); margin-top: 2vmin; display: none; }
   body.night-clock #nTime, body.night-clock #nInfo { display: block; }
   body.night-clock #widget, body.night-black #widget { display: none; }
   body.night-dim #widget { z-index: 9; } /* mode assombri : l'horloge reste à pleine luminosité */
@@ -97,13 +108,13 @@
   body.offline #offline { display: block; }
   /* nouveautés */
   #news { position: fixed; top: calc(16px + env(safe-area-inset-top)); left: 50%; z-index: 7; max-width: 86vw;
-    background: rgba(20,20,20,.82); color: #fff; border-radius: 16px; padding: 12px 20px; font-size: 3.4vmin; line-height: 1.35;
+    background: rgba(20,20,20,.82); color: #fff; border-radius: 16px; padding: 12px 20px; font-size: calc(3.4vmin * var(--ts, 1)); line-height: 1.35;
     box-shadow: 0 6px 30px rgba(0,0,0,.45); text-align: center; pointer-events: none; opacity: 0;
     -webkit-transform: translate(-50%, -30px); transform: translate(-50%, -30px); transition: opacity .4s, transform .4s; }
   #news.show { opacity: 1; -webkit-transform: translate(-50%, 0); transform: translate(-50%, 0); }
   #news small { display: block; color: #ccc; font-size: .8em; }
   #sound { position: fixed; top: calc(14px + env(safe-area-inset-top)); left: 14px; z-index: 6; background: rgba(0,0,0,.55);
-    color: #fff; border-radius: 20px; padding: 6px 12px; font-size: 3vmin; pointer-events: none; opacity: 0; transition: opacity .4s; }
+    color: #fff; border-radius: 20px; padding: 6px 12px; font-size: calc(3vmin * var(--ts, 1)); pointer-events: none; opacity: 0; transition: opacity .4s; }
   #sound.show { opacity: 1; }
 </style>
 </head>
@@ -144,7 +155,7 @@
   var deviceId = null, config = null, items = [], version = null, weather = null;
   var reloadSeen = null;
   var order = [], pos = -1, timer = null, busy = false, nightMode = '', history = [];
-  var known = null, newsT = null, soundT = null, audio = null, testSeen = null;
+  var known = null, newsT = null, soundT = null, audio = null, testSeen = null, cfgSeen = null, skipCfgNotice = false;
 
   function $(id) { return document.getElementById(id); }
   function pad(n) { return ('0' + n).slice(-2); }
@@ -220,6 +231,9 @@
       if (p.version === version) return;
       version = p.version;
       var wasEmpty = !items.length;
+      var cfgKey = JSON.stringify(p.config);
+      var cfgChanged = cfgSeen !== null && cfgKey !== cfgSeen && !skipCfgNotice;
+      cfgSeen = cfgKey; skipCfgNotice = false;
       config = p.config;
       var fresh = known ? p.items.filter(function (it) { return !known[it.url]; }) : [];
       known = {};
@@ -233,9 +247,13 @@
       ['serif', 'rounded', 'mono', 'condensed', 'script'].forEach(function (f) { cl.toggle('font-' + f, config.font === f); });
       applyOrientation();
       updateNightBtn();
+      document.documentElement.style.setProperty('--ts', { s: .8, m: 1, l: 1.25, xl: 1.55 }[config.textSize] || 1);
+      ['mirror', 'top', 'center', 'minimal'].forEach(function (l) { cl.toggle('layout-' + l, config.layout === l); });
       $('devName').textContent = config.name;
       buildOrder(true);
       if (fresh.length && config.notifyNew !== false) announce(fresh);
+      else if (cfgChanged && config.notifySettings !== false)
+        showNews('⚙️ Réglages mis à jour<small>' + escapeHtml(config.name || '') + '</small>', true);
       tick();
       refreshCaption();
       if (!items.length) { clearLayers(); showMsg(); }
@@ -286,15 +304,20 @@
     $('news').innerHTML = '📷 ' + escapeHtml(parts.join(' et ')) +
       '<small>' + escapeHtml(albums.map(function (a) { return '« ' + a + ' »'; }).join(', ') + by) + '</small>';
     if (fresh.test) $('news').innerHTML = '🔔 Notification de test<small>Les nouvelles photos seront signalées ainsi</small>';
-    $('news').classList.add('show');
-    clearTimeout(newsT);
-    newsT = setTimeout(function () { $('news').classList.remove('show'); }, (config.notifyDuration || 8) * 1000);
-    if (config.notifySound !== false && !nightMode) chime();
+    showNews(null, true);
     if (fresh.test) return;
     // les nouveautés passent juste après la photo en cours
     var urls = fresh.map(function (it) { return it.url; });
     order = order.filter(function (u) { return urls.indexOf(u) < 0; });
     Array.prototype.splice.apply(order, [pos + 1, 0].concat(urls));
+  }
+
+  function showNews(html, sound) {
+    if (html) $('news').innerHTML = html;
+    $('news').classList.add('show');
+    clearTimeout(newsT);
+    newsT = setTimeout(function () { $('news').classList.remove('show'); }, (config.notifyDuration || 8) * 1000);
+    if (sound && config.notifySound !== false && !nightMode) chime();
   }
 
   function unlockAudio() { // les navigateurs n'autorisent le son qu'après un premier appui sur l'écran
@@ -604,7 +627,7 @@
     var on = !(config && config.nightEnabled !== false);
     showOverlay();
     req('POST', '/api/devices/' + encodeURIComponent(deviceId) + '/night', { enabled: on }).then(function () {
-      config.nightEnabled = on; tick(); updateNightBtn();
+      config.nightEnabled = on; tick(); updateNightBtn(); skipCfgNotice = true;
       flashSound(on ? '🌙 Mode nuit activé' : '☀️ Mode nuit désactivé');
       poll();
     }).catch(function () { flashSound('Serveur injoignable'); });
