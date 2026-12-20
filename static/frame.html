@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Cadre">
+<meta name="theme-color" content="#000000">
+<title>Cadre photo</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: #fff;
+    font-family: -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent; cursor: none; }
+  .layer { position: fixed; top: 0; left: 0; right: 0; bottom: 0; opacity: 0; transition: opacity 1.2s ease;
+    display: flex; align-items: center; justify-content: center; -webkit-transform: translateZ(0); transform: translateZ(0); }
+  .layer.on { opacity: 1; }
+  .layer img, .layer video { width: 100%; height: 100%; object-fit: contain; display: block; }
+  body.cover .layer img, body.cover .layer video { object-fit: cover; }
+  .shadow { text-shadow: 0 0 2px rgba(0,0,0,.6), 0 1px 10px rgba(0,0,0,.75); }
+
+  /* légende de la photo (dans chaque calque, elle suit le fondu) */
+  .caption { position: absolute; left: calc(3.5vmin + env(safe-area-inset-left)); bottom: 3vmin; max-width: 55%;
+    font-size: 3.1vmin; line-height: 1.35; opacity: .92; }
+  .caption .place, .caption .by { font-size: 2.7vmin; opacity: .9; }
+  body.nocaption .caption { display: none; }
+
+  /* heure, date, météo */
+  #widget { position: fixed; right: calc(3.5vmin + env(safe-area-inset-right)); bottom: 3vmin; text-align: right; z-index: 3;
+    display: none; -webkit-transform: translateZ(0); transform: translateZ(0); }
+  body.haswidget #widget { display: block; }
+  body.ui #widget { display: none; }
+  #wTime { font-size: 9vmin; font-weight: 200; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  #wDate { font-size: 3vmin; margin-top: .6vmin; }
+  #wWeather { font-size: 3vmin; margin-top: 1vmin; }
+  #wWeather .t { font-size: 4.4vmin; font-weight: 300; }
+  #wWeather small { opacity: .8; font-size: 2.5vmin; }
+  body:not(.showclock) #wTime, body:not(.showclock) #wDate { display: none; }
+
+  /* mode nuit */
+  #night { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 8; display: none; pointer-events: none;
+    background: #000; align-items: center; justify-content: center; flex-direction: column; text-align: center; color: #8a8a8a; }
+  body.night-black #night, body.night-clock #night { display: flex; }
+  body.night-dim #night { display: block; }
+  #nTime { font-size: 22vmin; font-weight: 200; line-height: 1; font-variant-numeric: tabular-nums; display: none; }
+  #nInfo { font-size: 3.6vmin; margin-top: 2vmin; display: none; }
+  body.night-clock #nTime, body.night-clock #nInfo { display: block; }
+  body.night-clock #widget, body.night-black #widget { display: none; }
+
+  #msg { position: fixed; top: 0; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; text-align: center; padding: 8vmin; z-index: 2; color: #aaa; font-size: 4.2vmin; line-height: 1.5; }
+  #msg b { color: #fff; font-size: 6vmin; display: block; margin-bottom: 2vmin; }
+  #overlay { position: fixed; left: 0; right: 0; bottom: 0; padding: 20px 20px calc(20px + env(safe-area-inset-bottom));
+    background: linear-gradient(transparent, rgba(0,0,0,.85)); z-index: 9; display: flex; align-items: center; gap: 12px;
+    opacity: 0; pointer-events: none; transition: opacity .3s; cursor: default; -webkit-transform: translateZ(0); transform: translateZ(0); }
+  #overlay.show { opacity: 1; pointer-events: auto; }
+  #overlay .info { flex: 1; font-size: 15px; line-height: 1.3; }
+  #overlay .info small { color: #bbb; }
+  #overlay button { background: rgba(255,255,255,.18); color: #fff; border: 0; border-radius: 10px;
+    font-size: 20px; width: 52px; height: 52px; cursor: pointer; }
+  #offline { position: fixed; top: calc(10px + env(safe-area-inset-top)); right: 12px; z-index: 4; width: 10px; height: 10px;
+    border-radius: 50%; background: #d33; display: none; }
+  body.offline #offline { display: block; }
+</style>
+</head>
+<body>
+<div class="layer" id="l0"></div>
+<div class="layer" id="l1"></div>
+<div id="msg"><b>Cadre photo</b>Connexion au serveur…</div>
+<div id="widget" class="shadow">
+  <div id="wTime"></div>
+  <div id="wDate"></div>
+  <div id="wWeather"></div>
+</div>
+<div id="offline" title="Serveur injoignable"></div>
+<div id="night"><div id="nTime"></div><div id="nInfo"></div></div>
+<div id="overlay">
+  <div class="info"><span id="devName"></span><br><small id="devInfo"></small></div>
+  <button id="bPrev" aria-label="Précédent">◀</button>
+  <button id="bNext" aria-label="Suivant">▶</button>
+  <button id="bReload" aria-label="Relancer le diaporama">↻</button>
+  <button id="bFull" aria-label="Plein écran">⛶</button>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var POLL_MS = 30000;
+  var RELOAD_AFTER_MS = 6 * 3600 * 1000; // rechargement périodique (évite les fuites mémoire sur vieux appareils)
+  var startedAt = Date.now();
+  var MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  var DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+
+  var layers = [document.getElementById('l0'), document.getElementById('l1')];
+  var front = 0;
+  var msg = document.getElementById('msg');
+  var deviceId = null, config = null, items = [], version = null, weather = null;
+  var reloadSeen = null;
+  var order = [], pos = -1, timer = null, busy = false, nightMode = '', history = [];
+
+  function $(id) { return document.getElementById(id); }
+  function pad(n) { return ('0' + n).slice(-2); }
+  function escapeHtml(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+  // ---------- identifiant de l'appareil (lien ?id=, stockage local, sinon cookie côté serveur)
+  var urlId = (/[?&]id=([A-Za-z0-9_-]+)/.exec(location.search) || [])[1];
+  var PREVIEW = /[?&]preview=1/.test(location.search); // aperçu dans l'admin : ne s'enregistre pas
+  function storedId() { try { return localStorage.getItem('cadreId'); } catch (e) { return null; } }
+  function saveId(id) {
+    try { localStorage.setItem('cadreId', id); } catch (e) {}
+    // L'adresse contient l'identifiant : un favori ou « Sur l'écran d'accueil » retrouve toujours le même appareil.
+    if (urlId !== id && window.history.replaceState) {
+      window.history.replaceState(null, '', '/frame?id=' + id); urlId = id;
+    }
+  }
+
+  function req(method, url, body) {
+    return fetch(url, {
+      method: method, cache: 'no-store', credentials: 'same-origin',
+      headers: body ? { 'Content-Type': 'application/json' } : {},
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (r) {
+      if (!r.ok) { var e = new Error(r.status); e.status = r.status; throw e; }
+      return r.json();
+    });
+  }
+
+  function register() {
+    if (PREVIEW) { deviceId = urlId; return Promise.resolve(); }
+    return req('POST', '/api/register', {
+      vw: window.innerWidth, vh: window.innerHeight, dpr: window.devicePixelRatio || 1,
+      id: urlId || storedId(), fromUrl: !!urlId, ua: navigator.userAgent,
+      screen: screen.width + '×' + screen.height
+    }).then(function (r) { deviceId = r.id; saveId(r.id); });
+  }
+
+  // ---------- liste de lecture
+  function poll() {
+    var q = PREVIEW ? '&preview=1' : '&vw=' + window.innerWidth + '&vh=' + window.innerHeight + '&dpr=' + (window.devicePixelRatio || 1);
+    return req('GET', '/api/playlist?device=' + encodeURIComponent(deviceId) + q).then(function (p) {
+      document.body.classList.remove('offline');
+      weather = p.weather; tick();
+      // « Relancer » demandé depuis l'admin
+      if (reloadSeen === null) reloadSeen = p.reload || 0;
+      else if ((p.reload || 0) !== reloadSeen && !PREVIEW) { location.reload(); return; }
+      if (p.version === version) return;
+      version = p.version;
+      var wasEmpty = !items.length;
+      config = p.config;
+      items = p.items;
+      var cl = document.body.classList;
+      cl.toggle('cover', config.fit === 'cover');
+      cl.toggle('showclock', !!config.showClock);
+      cl.toggle('nocaption', !config.showCaption);
+      $('devName').textContent = config.name;
+      buildOrder(true);
+      tick();
+      refreshCaption();
+      if (!items.length) { clearLayers(); showMsg(); }
+      else if (wasEmpty) { msg.style.display = 'none'; next(); }
+      else { schedule(); }
+    }).catch(function (e) {
+      if (e.status === 404 && !PREVIEW) return register().then(poll); // appareil retiré côté admin
+      document.body.classList.add('offline');
+    });
+  }
+
+  function buildOrder(keepCurrent) {
+    var cur = order[pos];
+    order = items.map(function (it) { return it.url; });
+    if (config && config.shuffle) {
+      for (var i = order.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1)); var t = order[i]; order[i] = order[j]; order[j] = t;
+      }
+    }
+    pos = keepCurrent && cur ? order.indexOf(cur) : -1;
+  }
+
+  function itemFor(url) {
+    for (var i = 0; i < items.length; i++) if (items[i].url === url) return items[i];
+    return null;
+  }
+
+  function showMsg() {
+    msg.style.display = 'flex';
+    msg.innerHTML = '<b>' + escapeHtml(config ? config.name : 'Cadre photo') + '</b>' +
+      'Aucune photo pour cet appareil.<br>Ouvrez la page d’administration sur l’ordinateur<br>et choisissez ses albums dans « Appareils ».';
+  }
+
+  // ---------- légende : date et lieu de la photo
+  function captionHtml(it) {
+    var html = '';
+    var m = it && it.date && /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(it.date);
+    if (m) {
+      html += (+m[3]) + ' ' + MONTHS[+m[2] - 1] + ' ' + m[1];
+      if (m[4]) html += ' · ' + m[4] + ':' + m[5];
+    }
+    if (it && it.place) html += '<div class="place">📍 ' + escapeHtml(it.place) + '</div>';
+    if (it && (it.caption || it.by)) {
+      html += '<div class="by">💬 ' + escapeHtml(it.caption || '') +
+        (it.by ? (it.caption ? ' — ' : 'Ajoutée par ') + escapeHtml(it.by) : '') + '</div>';
+    }
+    return html;
+  }
+  function setCaption(layer, it) {
+    var c = layer.querySelector('.caption');
+    if (!c) { c = document.createElement('div'); c.className = 'caption shadow'; layer.appendChild(c); }
+    c.innerHTML = captionHtml(it);
+  }
+  function refreshCaption() { // le nom du lieu peut arriver après coup
+    var cur = layers[front];
+    if (cur.firstChild && order[pos]) setCaption(cur, itemFor(order[pos]));
+  }
+
+  // ---------- diaporama
+  function schedule(ms) {
+    clearTimeout(timer);
+    if (paused() || !items.length) return;
+    var cur = layers[front].firstChild;
+    if (cur && cur.tagName === 'VIDEO' && !ms) return; // la vidéo passe à la suite quand elle se termine
+    timer = setTimeout(next, ms || (config.interval * 1000));
+  }
+  function paused() { return nightMode === 'black' || nightMode === 'clock'; }
+
+  function next(back) {
+    if (busy || paused() || !items.length) return;
+    if (Date.now() - startedAt > RELOAD_AFTER_MS) { location.reload(); return; }
+    if (back) {
+      if (history.length < 2) return;
+      history.pop();
+      pos = order.indexOf(history.pop()) - 1;
+    }
+    pos++;
+    if (pos >= order.length) { buildOrder(false); pos = 0; }
+    var it = itemFor(order[pos]);
+    if (!it) { buildOrder(false); pos = 0; it = itemFor(order[0]); if (!it) return; }
+    history.push(it.url); if (history.length > 50) history.shift();
+    busy = true;
+    clearTimeout(timer);
+    var load = it.type === 'video' ? loadVideo(it.url) : loadImage(it.url);
+    load.then(function (el) { busy = false; swap(el, it); }, function () {
+      busy = false; schedule(1000); // fichier illisible : on passe
+    });
+  }
+
+  function loadImage(url) {
+    return new Promise(function (ok, ko) {
+      var img = new Image();
+      img.decoding = 'async';
+      img.onload = function () {
+        if (img.decode) img.decode().then(function () { ok(img); }, function () { ok(img); });
+        else ok(img);
+      };
+      img.onerror = ko;
+      img.src = url;
+    });
+  }
+
+  function loadVideo(url) {
+    return new Promise(function (ok, ko) {
+      var v = document.createElement('video');
+      v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+      v.muted = true; v.setAttribute('muted', '');
+      v.preload = 'auto';
+      var done = false;
+      var t = setTimeout(function () { if (!done) { done = true; ko(); } }, 20000);
+      v.addEventListener('loadeddata', function () { if (!done) { done = true; clearTimeout(t); ok(v); } });
+      v.addEventListener('error', function () { if (!done) { done = true; clearTimeout(t); ko(); } });
+      v.src = url;
+      // iOS ne charge pas sans élément dans la page : on le met dans le calque caché
+      layers[1 - front].innerHTML = '';
+      layers[1 - front].appendChild(v);
+      v.load();
+    });
+  }
+
+  function swap(el, it) {
+    var back = layers[1 - front], old = layers[front];
+    if (el.parentNode !== back) { back.innerHTML = ''; back.appendChild(el); }
+    setCaption(back, it);
+    if (el.tagName === 'VIDEO') startVideo(el);
+    back.classList.add('on');
+    old.classList.remove('on');
+    front = 1 - front;
+    setTimeout(function () { // libère la mémoire de l'ancien média
+      if (old.classList.contains('on')) return;
+      var m = old.firstChild;
+      if (m && m.tagName === 'VIDEO') { m.pause(); m.removeAttribute('src'); m.load(); }
+      old.innerHTML = '';
+    }, 1500);
+    schedule();
+  }
+
+  function startVideo(v) {
+    var maxT = setTimeout(function () { next(); }, 10 * 60 * 1000); // sécurité
+    v.onended = function () { clearTimeout(maxT); next(); };
+    v.onerror = function () { clearTimeout(maxT); next(); };
+    if (config.videoSound) v.muted = false;
+    var p = v.play();
+    if (p && p.catch) p.catch(function () { v.muted = true; v.play().catch(function () { clearTimeout(maxT); schedule(3000); }); });
+  }
+
+  function clearLayers() {
+    clearTimeout(timer);
+    layers.forEach(function (l) { l.classList.remove('on'); l.innerHTML = ''; });
+    order = []; pos = -1;
+  }
+
+  // ---------- heure, date, météo
+  function weatherIcon(code, day) {
+    if (code === 0) return day ? '☀️' : '🌙';
+    if (code <= 2) return day ? '🌤️' : '☁️';
+    if (code === 3) return '☁️';
+    if (code === 45 || code === 48) return '🌫️';
+    if (code >= 51 && code <= 57) return '🌦️';
+    if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return '🌧️';
+    if ((code >= 71 && code <= 77) || code === 85 || code === 86) return '❄️';
+    if (code >= 95) return '⛈️';
+    return '🌡️';
+  }
+  function weatherHtml(small) {
+    if (!weather) return '';
+    var h = weatherIcon(weather.code, weather.isDay) + ' <span class="t">' + Math.round(weather.temp) + '°</span> ' +
+      escapeHtml(weather.place);
+    // heure de l'endroit choisi, s'il n'est pas dans le même fuseau que l'appareil
+    if (-weather.utcOffset / 60 !== new Date().getTimezoneOffset()) {
+      var there = new Date(Date.now() + weather.utcOffset * 1000);
+      h += ' · ' + pad(there.getUTCHours()) + ':' + pad(there.getUTCMinutes());
+    }
+    if (!small) h += '<br><small>max ' + Math.round(weather.max) + '° · min ' + Math.round(weather.min) + '°</small>';
+    return h;
+  }
+
+  function toMin(s) { var m = /^(\d\d):(\d\d)/.exec(s || ''); return m ? (+m[1]) * 60 + (+m[2]) : null; }
+
+  function tick() {
+    var d = new Date();
+    var time = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    var date = DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
+    date = date.charAt(0).toUpperCase() + date.slice(1);
+    $('wTime').textContent = time; $('wDate').textContent = date;
+    $('wWeather').innerHTML = weatherHtml(false);
+    $('nTime').textContent = time;
+    $('nInfo').innerHTML = escapeHtml(date) + (weather ? '<br>' + weatherHtml(true) : '');
+    document.body.classList.toggle('haswidget', !!(config && (config.showClock || weather)));
+    if (!config) return;
+
+    // mode nuit
+    var a = toMin(config.sleepStart), b = toMin(config.sleepEnd), now = d.getHours() * 60 + d.getMinutes();
+    var inNight = a !== null && b !== null && a !== b && (a < b ? (now >= a && now < b) : (now >= a || now < b));
+    var mode = inNight ? (config.nightMode || 'black') : '';
+    $('night').style.background = mode === 'dim' ? 'rgba(0,0,0,' + (1 - (config.nightDim || 30) / 100) + ')' : '#000';
+    if (mode === nightMode) return;
+    var wasPaused = paused();
+    document.body.classList.remove('night-' + nightMode);
+    nightMode = mode;
+    if (mode) document.body.classList.add('night-' + mode);
+    var cur = layers[front].firstChild;
+    if (paused()) { clearTimeout(timer); if (cur && cur.tagName === 'VIDEO') cur.pause(); }
+    else if (wasPaused) { if (cur && cur.tagName === 'VIDEO') cur.play(); else next(); }
+  }
+
+  // ---------- écran toujours allumé (Android, iOS 16.4+)
+  function keepAwake() {
+    if (!('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
+    navigator.wakeLock.request('screen').catch(function () {});
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') { keepAwake(); poll(); }
+  });
+
+  // ---------- commandes tactiles
+  var overlay = $('overlay'), hideT;
+  function showOverlay() {
+    $('devInfo').textContent = items.length + ' média(s) · ' + (pos + 1) + '/' + order.length + ' · id ' + (deviceId || '?');
+    overlay.classList.add('show'); document.body.classList.add('ui'); document.body.style.cursor = 'default';
+    clearTimeout(hideT);
+    hideT = setTimeout(hideOverlay, 5000);
+  }
+  function hideOverlay() {
+    overlay.classList.remove('show'); document.body.classList.remove('ui'); document.body.style.cursor = 'none';
+  }
+  document.addEventListener('click', function (e) {
+    keepAwake();
+    if (overlay.contains(e.target)) return;
+    if (overlay.classList.contains('show')) { hideOverlay(); return; }
+    showOverlay();
+  });
+  $('bNext').onclick = function () { showOverlay(); next(); };
+  $('bPrev').onclick = function () { showOverlay(); next(true); };
+  $('bReload').onclick = function () { location.reload(); };
+  var fsEl = document.documentElement;
+  var canFs = fsEl.requestFullscreen || fsEl.webkitRequestFullscreen;
+  if (!canFs) $('bFull').style.display = 'none'; // iPhone : utiliser « Sur l'écran d'accueil »
+  $('bFull').onclick = function () {
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    } else { canFs.call(fsEl); }
+  };
+
+  // ---------- démarrage
+  function start() {
+    register().then(poll).then(function () {
+      setInterval(poll, POLL_MS);
+    }, function () {
+      msg.innerHTML = '<b>Cadre photo</b>Serveur injoignable, nouvel essai…';
+      setTimeout(start, 10000);
+    });
+  }
+  setInterval(tick, 10000); tick();
+  if (!PREVIEW) keepAwake();
+  // en pivotant l'appareil, la taille d'affichage change : on la signale au serveur
+  var rT; window.addEventListener('resize', function () { clearTimeout(rT); rT = setTimeout(function () { if (deviceId) poll(); }, 1500); });
+  start();
+})();
+</script>
+</body>
+</html>

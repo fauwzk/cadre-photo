@@ -1,0 +1,98 @@
+# 🖼️ Cadre photo
+
+Transformez une tablette ou un vieil iPhone en **cadre photo connecté**, hébergé chez vous (sur un NAS ou un PC).
+
+- Albums de photos et vidéos, choisis **appareil par appareil**
+- **Albums partagés iCloud** synchronisés automatiquement (la famille ajoute des photos depuis son iPhone)
+- Date, lieu et auteur de chaque photo, heure et **météo**, **mode nuit**
+- **Aperçu** de chaque appareil à sa vraie résolution, **relance à distance**
+- Aucun compte ni service payant ; Python seul, sans dépendance
+
+## Installation sur un NAS (Docker)
+
+Avec Docker Compose (Synology Container Manager, QNAP Container Station, Unraid, Portainer…) :
+
+```yaml
+services:
+  cadre-photo:
+    image: ghcr.io/fauwzk/cadre-photo:latest
+    container_name: cadre-photo
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      - TZ=Europe/Paris
+    volumes:
+      - ./data:/data
+```
+
+Ce fichier est fourni dans le dépôt : [`docker-compose.yml`](docker-compose.yml). Il contient aussi les options en commentaire : mot de passe, dossier photos du NAS et utilisateur.
+L'image est construite automatiquement pour les NAS Intel/AMD (amd64) et ARM (arm64, armv7).
+
+Pour construire l'image vous-même plutôt que de la télécharger :
+
+```sh
+git clone https://github.com/fauwzk/cadre-photo.git
+cd cadre-photo
+docker compose up -d --build   # après avoir remplacé « image: » par « build: . »
+```
+
+**Données** : tout est rangé dans le volume `/data` : `media/` (albums), `data.json` (appareils), `icloud.json` et `meta.json` (caches).
+Pour que les photos soient sur un partage du NAS, montez-le sur `/data/media`.
+
+### Variables d'environnement
+
+| Variable | Rôle |
+|---|---|
+| `TZ` | Fuseau horaire (ex. `Europe/Paris`) |
+| `CADRE_PASSWORD` | Mot de passe de la page d'administration (le nom d'utilisateur est libre) |
+| `CADRE_NO_GEOCODE=1` | N'envoie pas les coordonnées GPS des photos à OpenStreetMap (le lieu ne s'affiche plus) |
+| `CADRE_PORT` | Port d'écoute dans le conteneur (8080 par défaut) |
+| `CADRE_MEDIA_DIR` | Dossier des albums (défaut : `/data/media`) |
+
+## Installation sur un PC Windows (sans Docker)
+
+Installez Python 3, puis double-cliquez sur `demarrer.bat`. Au premier lancement, autorisez Python sur le **réseau privé**.
+
+## Utilisation
+
+- **Sur la tablette ou l'iPhone** (même Wi-Fi), ouvrez simplement l'adresse du serveur, par exemple `http://192.168.1.20:8080`,
+  puis touchez **▶ Lancer le diaporama**. Un appareil déjà connu démarre tout seul après 10 secondes.
+  Ajoutez la page à l'écran d'accueil pour lancer le cadre en un geste, en plein écran.
+- **Administration** : `http://IP-du-serveur:8080/admin`, ou le bouton ⚙️ de la page d'accueil.
+
+### Albums
+- Glissez des photos et vidéos dans un album. Elles sont gardées en taille originale par défaut ;
+  la case « Réduire à 2560 px » les allège pour les vieux appareils, en gardant la date et le lieu.
+- **☁️ Importer un album partagé iCloud** : sur l'iPhone, Photos → l'album partagé → icône « Personnes » →
+  activez **Site web public** → *Partager le lien*, puis collez ce lien. Vous pouvez en importer autant que vous voulez.
+  L'album est vérifié toutes les 15 minutes : les photos ajoutées ou retirées dans iCloud le sont aussi sur le cadre.
+  Une photo supprimée dans l'admin n'est pas téléchargée à nouveau.
+  *Limites* : cette synchronisation utilise l'interface non officielle du site public d'Apple, qui peut changer.
+  Les photos sont en qualité « album partagé » (environ 2048 px), et le lieu n'est souvent pas conservé.
+
+### Appareils
+Chaque appareil apparaît dans l'onglet **Appareils** dès sa première connexion. Il garde son identité grâce à son adresse
+`…/frame?id=…`, au stockage du navigateur et à un cookie. On y règle :
+- les **albums affichés** ;
+- **Changer d'image toutes les** … secondes, minutes ou heures (de 3 s à 1 jour) ;
+- le cadrage (photo entière / remplir l'écran) et l'ordre aléatoire ;
+- la **date, le lieu et l'auteur** de chaque photo ;
+- l'**heure** et la **météo** d'une ville (Open-Meteo). Si la ville est dans un autre fuseau horaire, son heure s'affiche aussi ;
+- le **mode nuit** : écran noir, horloge seule ou photos assombries (luminosité réglable), sur une plage horaire ;
+- **Aperçu** : affiche le cadre tel que l'appareil le voit, à sa vraie résolution (ex. iPhone 7 : 750 × 1334 px), avec un bouton pour le pivoter ;
+- **↻ Relancer** : redémarre le diaporama sur l'appareil, en 30 secondes au plus.
+
+Sur le cadre, touchez l'écran pour afficher le nom de l'appareil et les boutons précédent, suivant, relancer et plein écran.
+
+### Conseils
+- **iPhone / iPad** : Réglages → Luminosité → *Verrouillage auto* : **Jamais**. Avec *Accès guidé* (Accessibilité), l'appareil reste bloqué sur le cadre.
+- **Android** : activez « Rester activé » (options pour les développeurs) et laissez l'appareil branché.
+- Vidéos : préférez le **MP4 (H.264)**. Elles démarrent sans le son, car les navigateurs bloquent la lecture automatique avec le son.
+- Le mode nuit ne peut pas régler le rétroéclairage : baissez aussi la luminosité de l'appareil si besoin.
+
+## Vie privée
+Tout reste sur votre serveur. Seules ces requêtes sortent vers Internet :
+- les coordonnées des photos, arrondies à environ 1 km, vers OpenStreetMap pour trouver le nom des lieux (désactivable) ;
+- la ville choisie pour la météo, vers Open-Meteo ;
+- les albums partagés iCloud que vous avez importés.

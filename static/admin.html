@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cadre photo — Administration</title>
+<style>
+  :root {
+    --bg: #f5f3ef; --card: #fff; --ink: #1f1d1a; --muted: #6f6a62; --line: #e4dfd6;
+    --accent: #c2562b; --accent-ink: #fff; --ok: #2f8a4c; --danger: #b3261e;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 20px; background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; letter-spacing: -.01em; }
+  nav { display: flex; gap: 4px; background: var(--bg); padding: 4px; border-radius: 10px; }
+  nav button { border: 0; background: none; padding: 7px 16px; border-radius: 7px; font: inherit; cursor: pointer; color: var(--muted); }
+  nav button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); font-weight: 600; }
+  .addr { margin-left: auto; color: var(--muted); font-size: 13px; }
+  .addr code { background: var(--bg); padding: 2px 6px; border-radius: 5px; color: var(--ink); user-select: all; }
+  main { max-width: 1200px; margin: 0 auto; padding: 20px; }
+  .hidden { display: none !important; }
+  button, .btn { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 7px 14px; border-radius: 8px; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  button.danger { color: var(--danger); }
+  button:disabled { opacity: .5; cursor: default; }
+  input[type=text], input[type=number], input[type=time], select { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+  .muted { color: var(--muted); }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+  /* Albums */
+  .albums-layout { display: grid; grid-template-columns: 260px 1fr; gap: 20px; align-items: start; }
+  @media (max-width: 760px) { .albums-layout { grid-template-columns: 1fr; } }
+  .album-list { list-style: none; margin: 0 0 12px; padding: 0; }
+  .album-list li { display: flex; justify-content: space-between; padding: 9px 12px; border-radius: 8px; cursor: pointer; }
+  .album-list li:hover { background: var(--bg); }
+  .album-list li.on { background: var(--accent); color: #fff; }
+  .album-list li .n { opacity: .7; font-variant-numeric: tabular-nums; }
+  .new-album { display: flex; gap: 6px; }
+  .new-album input { flex: 1; min-width: 0; }
+  .album-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .album-head h2 { margin: 0; font-size: 20px; margin-right: auto; }
+  .drop { border: 2px dashed var(--line); border-radius: var(--radius); padding: 22px; text-align: center; color: var(--muted); margin-bottom: 14px; transition: .15s; }
+  .drop.over { border-color: var(--accent); background: #fbeee8; color: var(--ink); }
+  .drop label.btn { display: inline-block; margin: 6px 0; background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+  .drop input[type=file] { display: none; }
+  .progress { margin-bottom: 14px; font-size: 13px; }
+  .bar { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+  .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+  .tile { position: relative; aspect-ratio: 1; background: #ddd; border-radius: 8px; overflow: hidden; }
+  .tile img, .tile video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .tile .badge { position: absolute; left: 6px; bottom: 6px; background: rgba(0,0,0,.6); color: #fff; font-size: 11px; padding: 2px 6px; border-radius: 4px; }
+  .tile .del { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; padding: 0; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; border: 0; font-size: 16px; line-height: 30px; opacity: 0; transition: .15s; }
+  .tile:hover .del, .tile .del:focus { opacity: 1; }
+  @media (hover: none) { .tile .del { opacity: 1; } }
+  .empty { padding: 40px; text-align: center; color: var(--muted); }
+
+  /* Appareils */
+  .devices { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+  .dev h3 { margin: 0; flex: 1; }
+  .dev .name { font-size: 17px; font-weight: 600; width: 100%; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #bbb; flex: none; }
+  .dot.on { background: var(--ok); box-shadow: 0 0 0 3px #2f8a4c33; }
+  .dev .meta { font-size: 12px; color: var(--muted); margin: 6px 0 14px; }
+  .dev fieldset { border: 0; padding: 0; margin: 0 0 14px; }
+  .dev legend { font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 6px; }
+  .checks { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; user-select: none; font-size: 14px; }
+  .chip:has(input:checked) { background: #fbeee8; border-color: var(--accent); }
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+  .opts label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+  .opts label.inline { flex-direction: row; align-items: center; gap: 8px; color: var(--ink); font-size: 14px; }
+  .dev .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; border-top: 1px solid var(--line); padding-top: 14px; }
+  .dev .actions .saved { margin-right: auto; color: var(--ok); font-size: 13px; align-self: center; }
+  .help { margin-bottom: 18px; }
+  .help ol { margin: 6px 0 0; padding-left: 20px; }
+  .dev .link { font-size: 12px; display: flex; gap: 6px; align-items: center; margin: -6px 0 14px; }
+  .dev .link code { background: var(--bg); padding: 3px 6px; border-radius: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; user-select: all; }
+  .dev .link button { padding: 3px 10px; font-size: 12px; }
+  .opts .full { grid-column: 1 / -1; }
+  .resolved { font-size: 12px; color: var(--ok); }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .tile .badge.date { right: auto; max-width: calc(100% - 12px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .icloud-btn { width: 100%; margin-top: 10px; }
+  .icloud-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #eef4fb; border: 1px solid #cfe0f3;
+    border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; font-size: 14px; }
+  .icloud-bar .txt { flex: 1; min-width: 200px; }
+  .icloud-bar .err { color: var(--danger); }
+  .icloud-bar button { padding: 5px 12px; font-size: 13px; }
+  .spin { display: inline-block; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .modal { position: fixed; inset: 0; background: rgba(20,18,15,.7); z-index: 20; display: flex; align-items: center; justify-content: center; }
+  .modal-box { background: var(--card); border-radius: 14px; padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 12px; max-width: 96vw; }
+  .modal-box .row strong { margin-right: auto; }
+  .pv-device { margin: 0 auto; background: #000; border: 10px solid #222; border-radius: 22px; overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,.4); box-sizing: content-box; }
+  .pv-device iframe { border: 0; display: block; transform-origin: 0 0; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 8px; z-index: 10; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🖼️ Cadre photo</h1>
+  <nav>
+    <button data-tab="albums" class="on">Albums</button>
+    <button data-tab="devices">Appareils</button>
+  </nav>
+  <div class="addr" id="addr"></div>
+</header>
+
+<main>
+  <!-- ALBUMS -->
+  <section id="tab-albums">
+    <div class="albums-layout">
+      <div class="card">
+        <ul class="album-list" id="albumList"></ul>
+        <form class="new-album" id="newAlbum">
+          <input type="text" id="newAlbumName" placeholder="Nouvel album…" required>
+          <button class="primary">+</button>
+        </form>
+        <button class="icloud-btn" id="icloudImport">☁️ Importer un album partagé iCloud</button>
+      </div>
+      <div class="card" id="albumPane">
+        <div class="empty">Créez un album pour commencer.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- APPAREILS -->
+  <section id="tab-devices" class="hidden">
+    <div class="card help">
+      <strong>Ajouter un appareil</strong>
+      <ol>
+        <li>Sur la tablette ou l'iPhone (même Wi-Fi), ouvrez simplement <code id="homeUrl">l'adresse du serveur</code> et touchez « ▶ Lancer le diaporama ».</li>
+        <li>Il apparaît ici automatiquement : donnez-lui un nom et cochez ses albums.</li>
+        <li>Chaque appareil garde son identité : après la première connexion, son adresse contient <code>?id=…</code>. Mettez-la en favori ou, sur iPhone/iPad, Partager → « Sur l'écran d'accueil » (plein écran) : ce sera toujours le même appareil.</li>
+      </ol>
+    </div>
+    <div class="devices" id="devices"></div>
+  </section>
+</main>
+
+<div id="preview" class="modal hidden">
+  <div class="modal-box">
+    <div class="row"><strong id="pvTitle"></strong><span class="muted" id="pvSize"></span>
+      <button type="button" id="pvRotate">⟲ Pivoter</button><button type="button" id="pvClose">Fermer</button></div>
+    <div class="pv-device"><iframe id="pvFrame" title="Aperçu du cadre"></iframe></div>
+  </div>
+</div>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const api = async (method, url, body) => {
+  const r = await fetch(url, { method, headers: body ? {'Content-Type': 'application/json'} : {}, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+};
+function toast(msg) {
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 2500);
+}
+
+// ---------- onglets
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  $('#tab-albums').classList.toggle('hidden', b.dataset.tab !== 'albums');
+  $('#tab-devices').classList.toggle('hidden', b.dataset.tab !== 'devices');
+  if (b.dataset.tab === 'devices') loadDevices();
+});
+
+// ---------- adresse
+let frameBase = location.origin + '/frame';
+api('GET', '/api/info').then(info => {
+  // Admin ouverte via l'adresse du NAS/PC : on réutilise la même (fonctionne aussi derrière Docker)
+  const local = /^(localhost|127\.|\[::1\])/.test(location.hostname);
+  const url = local ? `http://${info.ips[0] || location.hostname}:${info.port}/frame` : location.origin + '/frame';
+  frameBase = url;
+  $('#addr').innerHTML = `À ouvrir sur les appareils : <code>${esc(url.replace(/\/frame$/, ''))}</code>`;
+  $('#homeUrl').textContent = url.replace(/\/frame$/, '');
+});
+
+// ---------- albums
+let albums = [], current = null;
+
+async function loadAlbums(select) {
+  albums = await api('GET', '/api/albums');
+  if (select !== undefined) current = select;
+  if (!albums.find(a => a.name === current)) current = albums[0] ? albums[0].name : null;
+  renderAlbumList(); renderAlbum();
+}
+
+function renderAlbumList() {
+  $('#albumList').innerHTML = albums.map(a =>
+    `<li data-name="${esc(a.name)}" class="${a.name === current ? 'on' : ''}"><span>${a.icloud ? '☁️ ' : ''}${esc(a.name)}</span><span class="n">${a.count}</span></li>`
+  ).join('') || '<li class="muted" style="cursor:default">Aucun album</li>';
+  $('#albumList').querySelectorAll('li[data-name]').forEach(li => li.onclick = () => {
+    current = li.dataset.name; renderAlbumList(); renderAlbum();
+  });
+}
+
+function renderAlbum() {
+  const a = albums.find(x => x.name === current);
+  const pane = $('#albumPane');
+  if (!a) { pane.innerHTML = '<div class="empty">Créez un album pour commencer.</div>'; return; }
+  pane.innerHTML = `
+    <div class="album-head">
+      <h2>${esc(a.name)}</h2>
+      <button id="renameAlbum">Renommer</button>
+      <button id="deleteAlbum" class="danger">Supprimer l'album</button>
+    </div>
+    ${a.icloud ? `<div class="icloud-bar">
+      <span class="txt">${a.icloud.syncing ? '<span class="spin">⟳</span> Synchronisation avec iCloud en cours…'
+        : `☁️ Synchronisé avec l'album partagé iCloud « ${esc(a.icloud.title || '')} » · ${a.icloud.count} fichier(s) · ${a.icloud.lastSync ? 'dernière synchro ' + ago(a.icloud.lastSync) : 'pas encore synchronisé'}`}
+        ${a.icloud.lastError ? `<br><span class="err">⚠ ${esc(a.icloud.lastError)}</span>` : ''}
+        <br><span class="muted" style="font-size:12px">Vérifié toutes les 15 min : les photos ajoutées ou retirées dans iCloud le sont aussi ici.</span></span>
+      <button id="icloudSync" ${a.icloud.syncing ? 'disabled' : ''}>Synchroniser maintenant</button>
+      <button id="icloudUnlink" class="danger">Délier</button>
+    </div>` : ''}
+    <div class="drop" id="drop">
+      Glissez des photos ou vidéos ici<br>
+      <label class="btn">Choisir des fichiers<input type="file" id="files" multiple accept="image/*,video/*"></label><br>
+      <label class="muted" style="font-size:13px"><input type="checkbox" id="resize"> Réduire les photos à 2560 px (plus léger pour les vieux appareils ; sinon les originaux sont gardés)</label>
+    </div>
+    <div class="progress hidden" id="progress"><span id="progText"></span><div class="bar"><i id="progBar"></i></div></div>
+    <div class="grid">${a.items.map(it => `
+      <div class="tile">
+        ${it.type === 'video'
+          ? `<video src="${esc(it.url)}#t=0.5" preload="metadata" muted playsinline></video><span class="badge">▶ ${esc(fmtDate(it.date) || 'vidéo')}</span>`
+          : `<img src="${esc(it.url)}" loading="lazy" alt="">${it.date || it.place ? `<span class="badge date" title="${esc(it.place || '')}">${esc(fmtDate(it.date))}${it.place ? ' · ' + esc(it.place) : ''}${it.by ? ' · ' + esc(it.by) : ''}</span>` : ''}`}
+        <button class="del" title="Supprimer" data-name="${esc(it.name)}">✕</button>
+      </div>`).join('')}
+    </div>
+    ${a.items.length ? '' : '<div class="empty">Album vide.</div>'}`;
+
+  // le choix « réduire » est mémorisé (désactivé par défaut : originaux conservés)
+  $('#resize').checked = localStorage.getItem('cadreResize') === '1';
+  $('#resize').onchange = e => localStorage.setItem('cadreResize', e.target.checked ? '1' : '0');
+  $('#files').onchange = e => upload([...e.target.files]);
+  const drop = $('#drop');
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); upload([...e.dataTransfer.files]); };
+
+  if (a.icloud) {
+    $('#icloudSync').onclick = async () => { await api('POST', `/api/icloud/${encodeURIComponent(a.name)}/sync`); setTimeout(() => loadAlbums(), 500); };
+    $('#icloudUnlink').onclick = async () => {
+      if (!confirm('Arrêter la synchronisation avec iCloud ? Les photos déjà téléchargées restent dans l’album.')) return;
+      await api('DELETE', '/api/icloud/' + encodeURIComponent(a.name)); loadAlbums();
+    };
+  }
+  // pendant une synchro, on rafraîchit l'affichage toutes les 3 s
+  clearTimeout(window._syncT);
+  if (albums.some(x => x.icloud && x.icloud.syncing)) window._syncT = setTimeout(() => { if (!uploading) loadAlbums(); }, 3000);
+
+  $('#deleteAlbum').onclick = async () => {
+    if (!confirm(`Supprimer l'album « ${a.name} » et ses ${a.count} fichiers ? C'est définitif.`)) return;
+    await api('DELETE', '/api/albums/' + encodeURIComponent(a.name));
+    loadAlbums(null);
+  };
+  $('#renameAlbum').onclick = async () => {
+    const n = prompt("Nouveau nom de l'album", a.name);
+    if (!n || n === a.name) return;
+    try { const r = await api('POST', '/api/albums/' + encodeURIComponent(a.name), { name: n }); loadAlbums(r.name); }
+    catch (e) { toast(e.message); }
+  };
+  pane.querySelectorAll('.del').forEach(b => b.onclick = async () => {
+    if (!confirm('Supprimer ce fichier ?')) return;
+    await api('DELETE', `/api/media/${encodeURIComponent(a.name)}/${encodeURIComponent(b.dataset.name)}`);
+    loadAlbums();
+  });
+}
+
+$('#icloudImport').onclick = async () => {
+  const url = prompt('Collez le lien public de l’album partagé iCloud.\n\nSur l’iPhone : Photos → Albums → l’album partagé → icône « Personnes » → activez « Site web public » → « Partager le lien ».\n\nVous pouvez importer autant d’albums que vous voulez.', 'https://www.icloud.com/sharedalbum/#');
+  if (!url || url.trim().endsWith('#')) return;
+  try {
+    const r = await api('POST', '/api/icloud', { url });
+    toast(`Album « ${r.name} » ajouté : ${r.photos} fichier(s) à télécharger`);
+    loadAlbums(r.name);
+  } catch (e) { alert(e.message); }
+};
+
+$('#newAlbum').onsubmit = async e => {
+  e.preventDefault();
+  try {
+    const r = await api('POST', '/api/albums', { name: $('#newAlbumName').value });
+    $('#newAlbumName').value = '';
+    loadAlbums(r.name);
+  } catch (err) { toast(err.message); }
+};
+
+function fmtDate(d) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || '');
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+}
+
+// Récupère le bloc EXIF (date, GPS…) d'un JPEG pour le recopier dans la version réduite.
+function exifSegment(buf) {
+  try {
+    const v = new DataView(buf);
+    if (v.getUint16(0) !== 0xFFD8) return null;
+    let p = 2;
+    while (p + 10 < v.byteLength) {
+      const marker = v.getUint16(p), len = v.getUint16(p + 2);
+      if ((marker & 0xFF00) !== 0xFF00 || marker === 0xFFDA) break;
+      if (marker === 0xFFE1 && v.getUint32(p + 4) === 0x45786966) { // "Exif"
+        const seg = buf.slice(p, p + 2 + len);
+        // La photo réduite est déjà tournée dans le bon sens : orientation remise à « normale ».
+        const s = new DataView(seg), t = 10, le = s.getUint16(t) === 0x4949;
+        const ifd = t + s.getUint32(t + 4, le), n = s.getUint16(ifd, le);
+        for (let i = 0; i < n; i++) {
+          const e = ifd + 2 + i * 12;
+          if (s.getUint16(e, le) === 0x0112) s.setUint16(e + 8, 1, le);
+        }
+        return seg;
+      }
+      p += 2 + len;
+    }
+  } catch (e) { /* EXIF illisible : tant pis */ }
+  return null;
+}
+
+// Réduit une photo côté navigateur avant l'envoi (garde l'orientation, la date et le lieu).
+async function shrink(file, max = 2560) {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
+    const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    if (scale === 1 && file.size < 3e6) return file;
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * scale); c.height = Math.round(img.naturalHeight * scale);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.88));
+    if (!blob || blob.size >= file.size) return file;
+    const exif = file.type === 'image/jpeg' ? exifSegment(await file.arrayBuffer()) : null;
+    const parts = exif ? [blob.slice(0, 2), exif, blob.slice(2)] : [blob];
+    return new File(parts, file.name.replace(/\.(png|webp|jpe?g)$/i, '') + '.jpg', { type: 'image/jpeg' });
+  } catch { return file; } finally { URL.revokeObjectURL(url); }
+}
+
+function sendFile(album, file, onProgress) {
+  return new Promise((ok, ko) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', `/api/upload?album=${encodeURIComponent(album)}&name=${encodeURIComponent(file.name)}`);
+    x.upload.onprogress = e => e.lengthComputable && onProgress(e.loaded / e.total);
+    x.onload = () => x.status < 300 ? ok() : ko(new Error((JSON.parse(x.responseText || '{}').error) || x.statusText));
+    x.onerror = () => ko(new Error('Erreur réseau'));
+    x.send(file);
+  });
+}
+
+let uploading = false;
+async function upload(files) {
+  const album = current;
+  files = files.filter(f => /^(image|video)\//.test(f.type) || /\.(heic|heif|mov|m4v|mp4|webm)$/i.test(f.name));
+  if (!files.length || !album) return;
+  const doResize = $('#resize').checked;
+  const prog = $('#progress'); prog.classList.remove('hidden'); uploading = true;
+  let errors = 0;
+  for (let i = 0; i < files.length; i++) {
+    $('#progText').textContent = `Envoi ${i + 1}/${files.length} — ${files[i].name}`;
+    try {
+      const f = doResize ? await shrink(files[i]) : files[i];
+      await sendFile(album, f, p => $('#progBar').style.width = ((i + p) / files.length * 100) + '%');
+    } catch (e) { errors++; console.error(e); }
+  }
+  prog.classList.add('hidden'); uploading = false;
+  toast(errors ? `${files.length - errors} envoyé(s), ${errors} erreur(s)` : `${files.length} fichier(s) ajouté(s)`);
+  loadAlbums(album);
+}
+
+// ---------- appareils
+// 90 -> [90, 1] (secondes) ; 300 -> [5, 60] (minutes) ; 7200 -> [2, 3600] (heures)
+function splitInterval(sec) {
+  if (sec >= 3600 && sec % 3600 === 0) return [sec / 3600, 3600];
+  if (sec >= 60 && sec % 60 === 0) return [sec / 60, 60];
+  return [sec, 1];
+}
+function ago(ts) {
+  if (!ts) return 'jamais';
+  const s = Math.round(Date.now() / 1000 - ts);
+  if (s < 60) return 'à l’instant';
+  if (s < 3600) return `il y a ${Math.round(s / 60)} min`;
+  if (s < 86400) return `il y a ${Math.round(s / 3600)} h`;
+  return `il y a ${Math.round(s / 86400)} j`;
+}
+
+async function loadDevices() {
+  const [devs, albs] = await Promise.all([api('GET', '/api/devices'), api('GET', '/api/albums')]);
+  albums = albs;
+  const box = $('#devices');
+  if (!devs.length) { box.innerHTML = '<div class="card empty">Aucun appareil pour l’instant. Ouvrez l’adresse du cadre sur la tablette ou l’iPhone.</div>'; return; }
+  box.innerHTML = devs.map(d => `
+    <form class="card dev" data-id="${esc(d.id)}">
+      <div class="row"><span class="dot ${d.online ? 'on' : ''}" title="${d.online ? 'En ligne' : 'Hors ligne'}"></span>
+        <h3><input class="name" type="text" name="name" value="${esc(d.name)}"></h3></div>
+      <div class="meta">${d.online ? 'En ligne' : 'Vu ' + ago(d.lastSeen)} · ${esc(resolution(d))}</div>
+      <div class="link"><span class="muted">Lien permanent</span><code>${esc(frameBase)}?id=${esc(d.id)}</code><button type="button" data-act="copy">Copier</button></div>
+      <fieldset><legend>Albums affichés</legend><div class="checks">
+        ${albums.map(a => `<label class="chip"><input type="checkbox" name="album" value="${esc(a.name)}" ${d.albums.includes(a.name) ? 'checked' : ''}> ${esc(a.name)} <span class="muted">${a.count}</span></label>`).join('') || '<span class="muted">Aucun album créé.</span>'}
+      </div></fieldset>
+      <fieldset><legend>Affichage</legend><div class="opts">
+        <label>Changer d’image toutes les<span class="row" style="flex-wrap:nowrap;gap:6px">
+          <input type="number" name="ivalue" min="1" step="1" value="${splitInterval(d.interval)[0]}" style="width:5.5em">
+          <select name="iunit">${[[1, 'secondes'], [60, 'minutes'], [3600, 'heures']].map(([n, l]) =>
+            `<option value="${n}" ${splitInterval(d.interval)[1] === n ? 'selected' : ''}>${l}</option>`).join('')}</select></span></label>
+        <label>Cadrage<select name="fit">
+          <option value="contain" ${d.fit === 'contain' ? 'selected' : ''}>Photo entière</option>
+          <option value="cover" ${d.fit === 'cover' ? 'selected' : ''}>Remplir l’écran</option></select></label>
+        <label class="inline"><input type="checkbox" name="shuffle" ${d.shuffle ? 'checked' : ''}> Ordre aléatoire</label>
+        <label class="inline"><input type="checkbox" name="showCaption" ${d.showCaption ? 'checked' : ''}> Date et lieu des photos</label>
+        <label class="inline"><input type="checkbox" name="videoSound" ${d.videoSound ? 'checked' : ''}> Son des vidéos</label>
+      </div></fieldset>
+      <fieldset><legend>Heure et météo</legend><div class="opts">
+        <label class="inline full"><input type="checkbox" name="showClock" ${d.showClock ? 'checked' : ''}> Afficher l’heure et la date</label>
+        <label class="full">Météo de (ville, vide = pas de météo)
+          <input type="text" name="weatherPlace" placeholder="ex. Lyon, Montréal…" value="${esc(d.weatherPlace || '')}">
+          <span class="resolved">${d.weather ? '→ ' + esc(d.weather.label) : ''}</span></label>
+      </div></fieldset>
+      <fieldset><legend>Mode nuit</legend><div class="opts">
+        <label>De<input type="time" name="sleepStart" value="${esc(d.sleepStart || '')}"></label>
+        <label>À<input type="time" name="sleepEnd" value="${esc(d.sleepEnd || '')}"></label>
+        <label>Pendant la nuit<select name="nightMode">
+          <option value="black" ${d.nightMode === 'black' ? 'selected' : ''}>Écran noir</option>
+          <option value="clock" ${d.nightMode === 'clock' ? 'selected' : ''}>Horloge seule</option>
+          <option value="dim" ${d.nightMode === 'dim' ? 'selected' : ''}>Photos assombries</option></select></label>
+        <label class="dimrow">Luminosité : <b class="dimval">${d.nightDim} %</b>
+          <input type="range" name="nightDim" min="5" max="90" step="5" value="${d.nightDim}"></label>
+      </div></fieldset>
+      <div class="actions"><span class="saved"></span>
+        <button type="button" class="danger" data-act="del">Retirer</button>
+        <button type="button" data-act="preview">Aperçu</button>
+        <button type="button" data-act="reload" title="Relance le diaporama sur l’appareil (sous 30 s)">↻ Relancer</button>
+        <button class="primary">Enregistrer</button></div>
+    </form>`).join('');
+
+  box.querySelectorAll('form.dev').forEach(f => {
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const fd = new FormData(f);
+      const btn = $('button.primary', f); btn.disabled = true;
+      try {
+        const r = await api('PUT', '/api/devices/' + f.dataset.id, {
+          name: fd.get('name'), albums: fd.getAll('album'), interval: Math.max(3, Math.min(86400, Math.round(+fd.get('ivalue') * +fd.get('iunit')))),
+          fit: fd.get('fit'), shuffle: fd.has('shuffle'), showCaption: fd.has('showCaption'),
+          videoSound: fd.has('videoSound'), showClock: fd.has('showClock'), weatherPlace: fd.get('weatherPlace'),
+          sleepStart: fd.get('sleepStart'), sleepEnd: fd.get('sleepEnd'),
+          nightMode: fd.get('nightMode'), nightDim: +fd.get('nightDim'),
+        });
+        $('.resolved', f).textContent = r.weatherLabel ? '→ ' + r.weatherLabel : '';
+        if (pv && pv.id === f.dataset.id) $('#pvFrame').src = $('#pvFrame').src; // aperçu à jour
+        const s = $('.saved', f); s.textContent = '✓ Enregistré — appliqué sous 30 s'; setTimeout(() => s.textContent = '', 4000);
+      } catch (err) { toast(err.message); } finally { btn.disabled = false; }
+    };
+    const range = $('[name=nightDim]', f), mode = $('[name=nightMode]', f);
+    range.oninput = () => $('.dimval', f).textContent = range.value + ' %';
+    const showDim = () => $('.dimrow', f).style.visibility = mode.value === 'dim' ? '' : 'hidden';
+    mode.onchange = showDim; showDim();
+    $('[data-act=copy]', f).onclick = () => copyText($('.link code', f).textContent);
+    $('[data-act=reload]', f).onclick = async () => {
+      await api('POST', `/api/devices/${f.dataset.id}/reload`); toast('Le diaporama va se relancer sur l’appareil (sous 30 s)');
+    };
+    $('[data-act=preview]', f).onclick = () => openPreview(devs.find(x => x.id === f.dataset.id));
+    $('[data-act=del]', f).onclick = async () => {
+      if (!confirm('Retirer cet appareil ? Ses réglages seront oubliés (il réapparaîtra avec les réglages par défaut s’il se reconnecte).')) return;
+      await api('DELETE', '/api/devices/' + f.dataset.id); loadDevices();
+    };
+  });
+}
+
+// Résolution réelle = taille en points (CSS) × densité de pixels de l'écran
+function dims(str) { const m = /(\d+)\D+(\d+)/.exec(str || ''); return m ? [+m[1], +m[2]] : null; }
+function resolution(d) {
+  const r = d.dpr || 1, sc = dims(d.screen), vp = dims(d.viewport);
+  if (!sc && !vp) return 'résolution inconnue (ouvrez le cadre sur l’appareil)';
+  const [w, h] = sc || vp;
+  let t = `écran ${Math.round(w * r)} × ${Math.round(h * r)} px`;
+  if (r !== 1) t += ` (${w} × ${h} points ×${r})`;
+  if (vp) t += ` · zone affichée ${Math.round(vp[0] * r)} × ${Math.round(vp[1] * r)} px`;
+  return t;
+}
+
+// ---------- aperçu d'un appareil, à la taille réelle de son écran
+let pv = null;
+function openPreview(d) {
+  const m = /(\d+)\D+(\d+)/.exec(d.viewport || d.screen || '');
+  pv = { id: d.id, w: m ? +m[1] : 1024, h: m ? +m[2] : 768, r: d.dpr || 1 };
+  $('#pvTitle').textContent = 'Aperçu — ' + d.name;
+  $('#pvFrame').src = '/frame?id=' + encodeURIComponent(d.id) + '&preview=1';
+  $('#preview').classList.remove('hidden');
+  layoutPreview();
+}
+function layoutPreview() {
+  if (!pv) return;
+  const maxW = innerWidth * 0.9 - 40, maxH = innerHeight * 0.85 - 90;
+  const k = Math.min(1, maxW / pv.w, maxH / pv.h);
+  const fr = $('#pvFrame');
+  fr.width = pv.w; fr.height = pv.h; fr.style.transform = `scale(${k})`;
+  $('.pv-device').style.width = Math.round(pv.w * k) + 'px';
+  $('.pv-device').style.height = Math.round(pv.h * k) + 'px';
+  $('#pvSize').textContent = `${Math.round(pv.w * pv.r)} × ${Math.round(pv.h * pv.r)} px` +
+    (pv.r !== 1 ? ` (${pv.w} × ${pv.h} points ×${pv.r})` : '') + (k < 1 ? ` · réduit à ${Math.round(k * 100)} %` : '');
+}
+$('#pvRotate').onclick = () => { [pv.w, pv.h] = [pv.h, pv.w]; layoutPreview(); };
+$('#pvClose').onclick = () => { $('#preview').classList.add('hidden'); $('#pvFrame').src = 'about:blank'; pv = null; };
+$('#preview').onclick = e => { if (e.target.id === 'preview') $('#pvClose').click(); };
+addEventListener('resize', layoutPreview);
+
+function copyText(t) {
+  if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(t).then(() => toast('Lien copié')); return; }
+  const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); toast('Lien copié'); } catch (e) { prompt('Copiez ce lien :', t); }
+  ta.remove();
+}
+
+loadAlbums();
+setInterval(() => { if (!$('#tab-devices').classList.contains('hidden') && !document.activeElement.closest('form.dev')) loadDevices(); }, 20000);
+</script>
+</body>
+</html>

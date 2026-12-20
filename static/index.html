@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Cadre">
+<meta name="theme-color" content="#111111">
+<title>Cadre photo</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; color: #eee;
+    font-family: -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    padding: 24px; box-sizing: border-box; }
+  h1 { font-weight: 300; font-size: 30px; margin: 0 0 6px; }
+  .who { color: #999; font-size: 16px; margin-bottom: 34px; min-height: 1.3em; }
+  .who b { color: #fff; font-weight: 600; }
+  a.go { display: block; width: 100%; max-width: 360px; padding: 22px 0; border-radius: 18px; background: #c2562b; color: #fff;
+    font-size: 24px; font-weight: 600; text-decoration: none; box-shadow: 0 6px 24px rgba(194,86,43,.35); }
+  a.go:active { transform: scale(.98); }
+  .count { margin-top: 16px; font-size: 15px; color: #aaa; min-height: 1.3em; }
+  .count button { background: none; border: 1px solid #555; color: #ddd; border-radius: 8px; padding: 4px 12px; margin-left: 8px; font-size: 14px; }
+  .links { margin-top: 40px; font-size: 15px; }
+  .links a { color: #bbb; text-decoration: none; border: 1px solid #333; padding: 10px 18px; border-radius: 10px; display: inline-block; }
+  .tip { margin-top: 28px; color: #777; font-size: 13px; max-width: 420px; line-height: 1.5; }
+</style>
+</head>
+<body>
+  <h1>🖼️ Cadre photo</h1>
+  <div class="who" id="who"></div>
+  <a class="go" id="go" href="/frame">▶ Lancer le diaporama</a>
+  <div class="count" id="count"></div>
+  <div class="links"><a href="/admin">⚙️ Administration</a></div>
+  <div class="tip">Astuce : ajoutez cette page à l'écran d'accueil (iPhone/iPad : Partager → « Sur l'écran d'accueil »)
+    pour lancer le cadre en un geste, en plein écran.</div>
+<script>
+(function () {
+  'use strict';
+  var id = null;
+  try { id = localStorage.getItem('cadreId'); } catch (e) {}
+  // Le serveur reconnaît aussi l'appareil grâce à son cookie
+  fetch('/api/whoami' + (id ? '?id=' + encodeURIComponent(id) : ''), { cache: 'no-store', credentials: 'same-origin' })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (!d.id) {
+        document.getElementById('who').textContent = 'Nouvel appareil : il apparaîtra dans l’administration au lancement.';
+        return;
+      }
+      document.getElementById('who').innerHTML = 'Cet appareil : <b></b>';
+      document.querySelector('#who b').textContent = d.name;
+      document.getElementById('go').href = '/frame?id=' + encodeURIComponent(d.id);
+      // appareil connu : lancement automatique (pratique après un redémarrage)
+      var n = 10, box = document.getElementById('count'), t;
+      function step() {
+        if (n <= 0) { location.href = document.getElementById('go').href; return; }
+        box.innerHTML = 'Lancement automatique dans ' + n + ' s <button type="button">Annuler</button>';
+        box.querySelector('button').onclick = function () { clearTimeout(t); box.textContent = ''; };
+        n--; t = setTimeout(step, 1000);
+      }
+      step();
+    })
+    .catch(function () { document.getElementById('who').textContent = ''; });
+})();
+</script>
+</body>
+</html>

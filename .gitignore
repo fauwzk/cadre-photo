@@ -1,0 +1,9 @@
+# données locales (photos, réglages, caches)
+media/
+data/
+data.json
+meta.json
+icloud.json
+*.tmp
+*.part
+__pycache__/

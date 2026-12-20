@@ -1,0 +1,19 @@
+services:
+  cadre-photo:
+    image: ghcr.io/fauwzk/cadre-photo:latest
+    # Ou construire l'image sur le NAS à partir des sources :
+    # build: .
+    container_name: cadre-photo
+    restart: unless-stopped
+    ports:
+      - "8080:8080"          # "80:8080" pour ouvrir le cadre avec l'IP seule (si le port 80 est libre)
+    environment:
+      - TZ=Europe/Paris
+      # - CADRE_PASSWORD=changez-moi   # protège la page d'administration
+      # - CADRE_NO_GEOCODE=1           # n'envoie pas les coordonnées GPS à OpenStreetMap
+    volumes:
+      - ./data:/data                   # réglages, appareils, cache
+      # Photos sur un partage du NAS (sinon elles vont dans ./data/media) :
+      # - /volume1/photo/cadre:/data/media
+    # Si les fichiers doivent appartenir à votre utilisateur du NAS (Synology : id -u / id -g) :
+    # user: "1026:100"
