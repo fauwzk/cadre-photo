@@ -458,7 +458,7 @@
 
     // mode nuit
     var a = toMin(config.sleepStart), b = toMin(config.sleepEnd), now = d.getHours() * 60 + d.getMinutes();
-    var inNight = a !== null && b !== null && a !== b && (a < b ? (now >= a && now < b) : (now >= a || now < b));
+    var inNight = config.nightEnabled !== false && a !== null && b !== null && a !== b && (a < b ? (now >= a && now < b) : (now >= a || now < b));
     var mode = inNight ? (config.nightMode || 'black') : '';
     if (mode === 'clock' && (d.getMinutes() !== lastMove || mode !== nightMode)) { lastMove = d.getMinutes(); setTimeout(moveClock, 50); }
     $('nBox').style.opacity = mode === 'clock' ? Math.max(5, Math.min(100, config.nightClockLevel || 55)) / 100 : '';

@@ -560,9 +560,10 @@ async function loadDevices() {
           <span class="resolved">${d.weather ? '→ ' + esc(d.weather.label) : ''}</span></label>
       </div></fieldset>
       <fieldset><legend>Mode nuit</legend><div class="opts">
-        <label>De<input type="time" name="sleepStart" value="${esc(d.sleepStart || '')}"></label>
-        <label>À<input type="time" name="sleepEnd" value="${esc(d.sleepEnd || '')}"></label>
-        <label class="full">Pendant la nuit<select name="nightMode">
+        <label class="inline full"><input type="checkbox" name="nightEnabled" ${d.nightEnabled !== false ? 'checked' : ''}> Activer le mode nuit</label>
+        <label class="nightopt">De<input type="time" name="sleepStart" value="${esc(d.sleepStart || '')}"></label>
+        <label class="nightopt">À<input type="time" name="sleepEnd" value="${esc(d.sleepEnd || '')}"></label>
+        <label class="full nightopt">Pendant la nuit<select name="nightMode">
           <option value="black" ${d.nightMode === 'black' ? 'selected' : ''}>Écran noir</option>
           <option value="clock" ${d.nightMode === 'clock' ? 'selected' : ''}>Horloge seule</option>
           <option value="dim" ${d.nightMode === 'dim' ? 'selected' : ''}>Photos assombries</option></select></label>
@@ -589,7 +590,7 @@ async function loadDevices() {
           name: fd.get('name'), albums: fd.getAll('album'), interval: Math.max(3, Math.min(86400, Math.round(+fd.get('ivalue') * +fd.get('iunit')))),
           fit: fd.get('fit'), order: fd.get('order'), font: fd.get('font'), orientation: fd.get('orientation'), showVideos: fd.has('showVideos'), showCaption: fd.has('showCaption'),
           videoSound: fd.get('videoSound'), notifyNew: fd.has('notifyNew'), notifySound: f.querySelector('[name=notifySound]').checked, showClock: fd.has('showClock'), weatherPlace: fd.get('weatherPlace'),
-          sleepStart: fd.get('sleepStart'), sleepEnd: fd.get('sleepEnd'),
+          nightEnabled: fd.has('nightEnabled'), sleepStart: fd.get('sleepStart'), sleepEnd: fd.get('sleepEnd'),
           nightMode: fd.get('nightMode'), nightDim: +fd.get('nightDim'), nightClockLevel: +fd.get('nightClockLevel'),
         });
         $('.resolved', f).textContent = r.weatherLabel ? '→ ' + r.weatherLabel : '';
@@ -599,8 +600,13 @@ async function loadDevices() {
     };
     const range = $('[name=nightDim]', f), mode = $('[name=nightMode]', f);
     range.oninput = () => $('.dimval', f).textContent = range.value + ' %';
-    const showDim = () => { $('.dimrow', f).style.display = mode.value === 'dim' ? '' : 'none';
-      $('.clockrow', f).style.display = mode.value === 'clock' ? '' : 'none'; };
+    const nightOn = $('[name=nightEnabled]', f);
+    const showDim = () => {
+      const on = nightOn.checked;
+      f.querySelectorAll('.nightopt').forEach(el => el.style.display = on ? '' : 'none');
+      $('.dimrow', f).style.display = on && mode.value === 'dim' ? '' : 'none';
+      $('.clockrow', f).style.display = on && mode.value === 'clock' ? '' : 'none'; };
+    nightOn.onchange = showDim;
     $('[name=nightClockLevel]', f).oninput = e => $('.clockval', f).textContent = e.target.value + ' %';
     mode.onchange = showDim; showDim();
     $('[data-act=copy]', f).onclick = () => copyText($('.link code', f).textContent);

@@ -98,7 +98,7 @@ entre iPhone et Android).
 Si l'appareil reste bloqué dans un sens (support, verrou de rotation), choisissez Paysage ou Portrait : l'affichage est
 tourné par le cadre lui-même ; « sens inverse » tourne de l'autre côté. L'admin affiche la zone utilisée par chaque appareil.
 
-**Mode nuit** : en « Horloge seule », l'horloge change de place chaque minute (protège les écrans OLED) et sa luminosité est
+**Mode nuit** : la case « Activer le mode nuit » l'allume ou l'éteint sans perdre les heures choisies. En « Horloge seule », l'horloge change de place chaque minute (protège les écrans OLED) et sa luminosité est
 réglable ; en « Photos assombries », l'heure reste à pleine luminosité. Une page web ne peut pas régler le rétroéclairage :
 baissez aussi la luminosité de l'appareil si besoin.
 

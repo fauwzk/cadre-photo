@@ -70,6 +70,7 @@ DEFAULT_DEVICE = {
     "videoSound": "tap",   # muted = jamais de son, tap = son en touchant l'écran, on = son dès le début
     "notifyNew": True,     # pop-up quand des photos arrivent
     "notifySound": True,   # petit son avec le pop-up
+    "nightEnabled": True,  # mode nuit actif (avec les heures ci-dessous)
     "sleepStart": "",      # début du mode nuit, ex. "22:00"
     "sleepEnd": "",        # fin du mode nuit, ex. "07:00"
     "nightMode": "black",  # black = écran noir, clock = horloge seule, dim = photos assombries
