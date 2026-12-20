@@ -7,3 +7,4 @@ icloud.json
 *.tmp
 *.part
 __pycache__/
+.env

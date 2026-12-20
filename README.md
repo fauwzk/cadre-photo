@@ -26,7 +26,9 @@ services:
       - ./data:/data
 ```
 
-Ce fichier est fourni dans le dépôt : [`docker-compose.yml`](docker-compose.yml). Il contient aussi les options en commentaire : mot de passe, dossier photos du NAS et utilisateur.
+Ce fichier est fourni dans le dépôt : [`docker-compose.yml`](docker-compose.yml).
+Pour changer le **port** (s'il est déjà pris) ou le **dossier des données**, copiez [`.env.example`](.env.example) en `.env` et modifiez
+`CADRE_HTTP_PORT` et `CADRE_DATA_PATH`. Il contient aussi les options en commentaire : mot de passe, dossier photos du NAS et utilisateur.
 L'image est construite automatiquement pour les NAS Intel/AMD (amd64) et ARM (arm64, armv7).
 
 Pour construire l'image vous-même plutôt que de la télécharger :

@@ -1,19 +1,21 @@
+# Réglages propres à la machine : copiez .env.example en .env et adaptez-le
+# (port libre, dossier des données…). Sans .env, les valeurs par défaut s'appliquent.
 services:
   cadre-photo:
     image: ghcr.io/fauwzk/cadre-photo:latest
-    # Ou construire l'image sur le NAS à partir des sources :
+    # Ou construire l'image sur place à partir des sources :
     # build: .
     container_name: cadre-photo
     restart: unless-stopped
     ports:
-      - "8080:8080"          # "80:8080" pour ouvrir le cadre avec l'IP seule (si le port 80 est libre)
+      - "${CADRE_HTTP_PORT:-8080}:8080"   # port du NAS -> port du conteneur
     environment:
-      - TZ=Europe/Paris
-      # - CADRE_PASSWORD=changez-moi   # protège la page d'administration
-      # - CADRE_NO_GEOCODE=1           # n'envoie pas les coordonnées GPS à OpenStreetMap
+      - TZ=${TZ:-Europe/Paris}
+      - CADRE_PASSWORD=${CADRE_PASSWORD:-}     # vide = admin sans mot de passe
+      - CADRE_NO_GEOCODE=${CADRE_NO_GEOCODE:-}  # 1 = ne pas envoyer les coordonnées GPS à OpenStreetMap
     volumes:
-      - ./data:/data                   # réglages, appareils, cache
-      # Photos sur un partage du NAS (sinon elles vont dans ./data/media) :
+      - ${CADRE_DATA_PATH:-./data}:/data       # réglages, appareils, caches et albums (media/)
+      # Photos sur un autre partage du NAS :
       # - /volume1/photo/cadre:/data/media
-    # Si les fichiers doivent appartenir à votre utilisateur du NAS (Synology : id -u / id -g) :
-    # user: "1026:100"
+    # Si les fichiers doivent appartenir à votre utilisateur du NAS (id -u / id -g) :
+    # user: "1000:1000"
