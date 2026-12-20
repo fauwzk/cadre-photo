@@ -66,12 +66,15 @@ Installez Python 3, puis double-cliquez sur `demarrer.bat`. Au premier lancement
 ### Albums
 - Glissez des photos et vidéos dans un album. Elles sont gardées en taille originale par défaut ;
   la case « Réduire à 2560 px » les allège pour les vieux appareils, en gardant la date et le lieu.
-- **☁️ Importer un album partagé iCloud** : sur l'iPhone, Photos → l'album partagé → icône « Personnes » →
-  activez **Site web public** → *Partager le lien*, puis collez ce lien. Vous pouvez en importer autant que vous voulez.
+- **☁️ Importer un album partagé iCloud** : sur l'iPhone, Photos → l'album partagé → bouton de partage → **Copier le lien**,
+  puis collez ce lien. Le nouveau format (`https://photos.icloud.com/shared/album/…`) et l'ancien
+  (`https://www.icloud.com/sharedalbum/#…`) fonctionnent tous les deux. Vous pouvez importer autant d'albums que vous voulez.
   L'album est vérifié toutes les 15 minutes : les photos ajoutées ou retirées dans iCloud le sont aussi sur le cadre.
   Une photo supprimée dans l'admin n'est pas téléchargée à nouveau.
-  *Limites* : cette synchronisation utilise l'interface non officielle du site public d'Apple, qui peut changer.
-  Les photos sont en qualité « album partagé » (environ 2048 px), et le lieu n'est souvent pas conservé.
+  - Nouveau format : photos **originales**, avec leur date. Les photos HEIC sont prises en JPEG et les vidéos en version compatible quand Apple les fournit.
+  - Ancien format : qualité « album partagé » (environ 2048 px), avec le prénom de la personne qui a ajouté la photo et sa légende.
+  - *Limites* : ces interfaces sont celles des pages web d'Apple, non officielles, et peuvent changer.
+    Le lieu n'est affiché que si la photo contient encore ses coordonnées GPS.
 
 ### Appareils
 Chaque appareil apparaît dans l'onglet **Appareils** dès sa première connexion. Il garde son identité grâce à son adresse

@@ -275,8 +275,8 @@ function renderAlbum() {
 }
 
 $('#icloudImport').onclick = async () => {
-  const url = prompt('Collez le lien public de l’album partagé iCloud.\n\nSur l’iPhone : Photos → Albums → l’album partagé → icône « Personnes » → activez « Site web public » → « Partager le lien ».\n\nVous pouvez importer autant d’albums que vous voulez.', 'https://www.icloud.com/sharedalbum/#');
-  if (!url || url.trim().endsWith('#')) return;
+  const url = prompt('Collez le lien de partage de l’album iCloud.\n\nSur l’iPhone : Photos → l’album partagé → bouton de partage (ou « Personnes ») → « Copier le lien ».\nLe lien ressemble à https://photos.icloud.com/shared/album/… (ou, sur les anciens albums, https://www.icloud.com/sharedalbum/#…).\n\nVous pouvez importer autant d’albums que vous voulez.', '');
+  if (!url || !url.trim()) return;
   try {
     const r = await api('POST', '/api/icloud', { url });
     toast(`Album « ${r.name} » ajouté : ${r.photos} fichier(s) à télécharger`);

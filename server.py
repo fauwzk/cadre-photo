@@ -746,25 +746,21 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json({"ok": True, "name": new})
 
     def api_icloud_link(self, url):
-        token = icloud.parse_token(url)
-        if not token:
-            return self.error(400, "Lien invalide : il doit ressembler à https://www.icloud.com/sharedalbum/#B0a…")
+        try:
+            kind, token, host, title, count = icloud.open_link(url)
+        except icloud.ICloudError as e:
+            return self.error(400, str(e))
         existing = SYNC.album_for_token(token)
         if existing:
             return self.error(409, "Cet album iCloud est déjà importé (« %s »)" % existing)
-        try:
-            host, data = icloud.fetch_stream(token)
-        except icloud.ICloudError as e:
-            return self.error(400, str(e))
-        title = data.get("streamName") or "Album iCloud"
         base = safe_name(title) or "Album iCloud"
         name, i = base, 1
         while os.path.exists(album_path(name)):
             i += 1
             name = "%s (%d)" % (base, i)
         os.makedirs(album_path(name), exist_ok=True)
-        SYNC.add(name, token, host, title)
-        self.send_json({"ok": True, "name": name, "photos": len(data.get("photos") or [])})
+        SYNC.add(name, kind, token, host, title or name)
+        self.send_json({"ok": True, "name": name, "photos": count})
 
     def api_update_device(self, did, body):
         # Lieu météo : on le cherche avant de toucher aux données (requête Internet)
