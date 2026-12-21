@@ -157,7 +157,7 @@
   var deviceId = null, config = null, items = [], version = null, weather = null;
   var reloadSeen = null;
   var order = [], pos = -1, timer = null, busy = false, nightMode = '', history = [];
-  var known = null, newsT = null, soundT = null, audio = null, testSeen = null, cfgSeen = null, skipCfgNotice = false;
+  var known = null, newsT = null, soundT = null, testSeen = null, cfgSeen = null, skipCfgNotice = false;
 
   function $(id) { return document.getElementById(id); }
   function pad(n) { return ('0' + n).slice(-2); }
@@ -206,7 +206,7 @@
       net: c.type || c.effectiveType || null,
       standalone: !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)),
       fullscreen: !!(document.fullscreenElement || document.webkitFullscreenElement),
-      sound: !!(audio && audio.state === 'running'),
+      sound: soundOk,
       night: nightMode || '',
       current: decodeURIComponent(cur.split('/').pop() || ''),
       album: (itemFor(cur) || {}).album || '',
@@ -327,18 +327,46 @@
     if (sound && config.notifySound !== false && !nightMode) chime();
   }
 
+  // Les sons de notification sont de petits fichiers WAV fabriqués ici et joués par un élément <audio>,
+  // comme le son des vidéos : sur iPhone, Web Audio est coupé par l'interrupteur silencieux, pas <audio>.
+  var sfx = null, soundOk = false, wavCache = {};
+  function wavUrl(tone, vol) {
+    var key = tone.wave + JSON.stringify(tone.notes) + vol;
+    if (wavCache[key]) return wavCache[key];
+    var rate = 22050, end = 0;
+    tone.notes.forEach(function (n) { end = Math.max(end, n[1] + n[2] + .05); });
+    var len = Math.ceil(end * rate), pcm = new Float32Array(len);
+    tone.notes.forEach(function (n) {
+      var f = n[0], t0 = Math.floor(n[1] * rate), dur = n[2], att = .02;
+      for (var i = 0; i < (dur + .05) * rate && t0 + i < len; i++) {
+        var t = i / rate, ph = (f * t) % 1;
+        var w = tone.wave === 'triangle' ? 1 - 4 * Math.abs(ph - .5) : Math.sin(2 * Math.PI * ph);
+        var env = t < att ? t / att : Math.pow(.0001 / 1, (t - att) / Math.max(.01, dur - att)); // même enveloppe qu'avant
+        if (t > dur) env = 0;
+        pcm[t0 + i] += w * env * vol;
+      }
+    });
+    var buf = new ArrayBuffer(44 + len * 2), v = new DataView(buf);
+    function str(o, x) { for (var k = 0; k < x.length; k++) v.setUint8(o + k, x.charCodeAt(k)); }
+    str(0, 'RIFF'); v.setUint32(4, 36 + len * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true);
+    v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, len * 2, true);
+    for (var i = 0; i < len; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 32767, true);
+    return (wavCache[key] = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })));
+  }
+  var SILENCE = null;
   function unlockAudio() { // les navigateurs n'autorisent souvent le son qu'après un premier appui sur l'écran
-    var AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    if (!audio) audio = new AC();
-    if (audio.state === 'suspended' && audio.resume) audio.resume().catch(function () {});
-    try { // iOS : un son vide joué pendant l'appui débloque le son pour la suite
-      var b = audio.createBuffer(1, 1, 22050), src = audio.createBufferSource();
-      src.buffer = b; src.connect(audio.destination); src.start(0);
-    } catch (e) {}
-    if (audio.state === 'running') { // son débloqué : on rend le son à une vidéo en mode « dès le début »
-      var v = currentVideo();
-      if (v && v.muted && soundMode() === 'on') v.muted = false;
+    if (!sfx) { sfx = new Audio(); sfx.preload = 'auto'; sfx.setAttribute('playsinline', ''); }
+    if (!soundOk) {
+      if (!SILENCE) SILENCE = wavUrl({ wave: 'sine', notes: [[440, 0, .05]] }, 0);
+      sfx.src = SILENCE;
+      var p = sfx.play();
+      var ok = function () {
+        soundOk = true;
+        var v = currentVideo(); // son débloqué : on rend le son à une vidéo en mode « dès le début »
+        if (v && v.muted && soundMode() === 'on') v.muted = false;
+      };
+      if (p && p.then) p.then(ok, function () {}); else ok();
     }
   }
   // dès le chargement : certains navigateurs l'autorisent directement (Android avec le cadre sur l'écran d'accueil,
@@ -352,7 +380,7 @@
     if (PREVIEW) return;
     unlockAudio();
     setTimeout(function () {
-      if (audio && audio.state !== 'running' && soundNeeded()) flashSound('🔈 Touchez l’écran pour activer le son', 8000);
+      if (!soundOk && soundNeeded()) flashSound('🔈 Touchez l’écran pour activer le son', 8000);
     }, 800);
   }, 2500);
   var TONES = { // [fréquence, début (s), durée (s)] ; forme d'onde
@@ -363,18 +391,11 @@
     triple: { wave: 'sine', notes: [[784, 0, .35], [988, .14, .35], [1175, .28, .6]] }
   };
   function chime() {
-    if (!audio || audio.state !== 'running') return;
+    if (!soundOk || !sfx) return;
     var tone = TONES[config.notifyTone] || TONES.chime, vol = Math.max(.1, Math.min(1, (config.notifyVolume || 60) / 100)) * .45;
-    var t = audio.currentTime;
-    tone.notes.forEach(function (n) {
-      var o = audio.createOscillator(), g = audio.createGain();
-      o.type = tone.wave; o.frequency.value = n[0];
-      g.gain.setValueAtTime(0.0001, t + n[1]);
-      g.gain.exponentialRampToValueAtTime(vol, t + n[1] + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + n[1] + n[2]);
-      o.connect(g); g.connect(audio.destination);
-      o.start(t + n[1]); o.stop(t + n[1] + n[2] + 0.05);
-    });
+    sfx.src = wavUrl(tone, vol);
+    var p = sfx.play();
+    if (p && p.catch) p.catch(function () { soundOk = false; });
   }
 
   // ---------- son des vidéos : « muted » = jamais, « tap » = au toucher, « on » = dès le début
