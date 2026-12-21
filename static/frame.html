@@ -29,8 +29,10 @@
   .layer { position: fixed; top: 0; left: 0; right: 0; bottom: 0; opacity: 0; transition: opacity 1.2s ease;
     display: flex; align-items: center; justify-content: center; -webkit-transform: translateZ(0); transform: translateZ(0); }
   .layer.on { opacity: 1; }
-  .layer img, .layer video { width: 100%; height: 100%; object-fit: contain; display: block; }
-  body.cover .layer img, body.cover .layer video { object-fit: cover; }
+  .layer img, .layer video { width: 100%; height: 100%; object-fit: contain; display: block; position: relative; }
+  /* fond des bandes : la photo floutée */
+  .layer .bg { position: absolute; top: -6%; left: -6%; right: -6%; bottom: -6%; z-index: -1; background-size: cover;
+    background-position: center; -webkit-filter: blur(5vmin) brightness(.55) saturate(1.2); filter: blur(5vmin) brightness(.55) saturate(1.2); }
   body.font-serif { font-family: "New York", Georgia, "Noto Serif", "Times New Roman", serif; }
   body.font-rounded { font-family: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Varela Round", Nunito, -apple-system, Roboto, sans-serif; }
   body.font-mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Roboto Mono", "Droid Sans Mono", monospace; }
@@ -240,15 +242,19 @@
       p.items.forEach(function (it) { known[it.url] = 1; });
       items = p.items;
       var cl = document.body.classList;
-      cl.toggle('cover', config.fit === 'cover');
       cl.toggle('showclock', !!config.showClock);
       cl.toggle('nocaption', !config.showCaption);
       cl.toggle('showalbum', !!(config.multiAlbum && config.showAlbumName !== false));
       ['serif', 'rounded', 'mono', 'condensed', 'script'].forEach(function (f) { cl.toggle('font-' + f, config.font === f); });
       applyOrientation();
       updateNightBtn();
-      document.documentElement.style.setProperty('--ts', { s: .8, m: 1, l: 1.25, xl: 1.55 }[config.textSize] || 1);
+      var cm = media(layers[front]);
+      if (cm && order[pos]) applyFit(cm, itemFor(order[pos]), layers[front]);
+      var tsg = { s: .8, m: 1, l: 1.25, xl: 1.55 }[config.textSize] || 1;
+      document.documentElement.style.setProperty('--ts', tsg);
+      document.documentElement.style.setProperty('--tsg', tsg);
       ['mirror', 'top', 'center', 'minimal'].forEach(function (l) { cl.toggle('layout-' + l, config.layout === l); });
+      applyCustomLayout();
       $('devName').textContent = config.name;
       buildOrder(true);
       if (fresh.length && config.notifyNew !== false) announce(fresh);
@@ -382,7 +388,7 @@
     soundT = setTimeout(function () { $('sound').classList.remove('show'); }, ms || 3000);
   }
   function currentVideo() {
-    var m = layers[front].firstChild;
+    var m = media(layers[front]);
     return m && m.tagName === 'VIDEO' ? m : null;
   }
 
@@ -429,7 +435,7 @@
   function schedule(ms) {
     clearTimeout(timer);
     if (paused() || !items.length) return;
-    var cur = layers[front].firstChild;
+    var cur = media(layers[front]);
     if (cur && cur.tagName === 'VIDEO' && !ms) return; // la vidéo passe à la suite quand elle se termine
     timer = setTimeout(next, ms || (config.interval * 1000));
   }
@@ -487,9 +493,31 @@
     });
   }
 
+  function media(layer) { return layer.querySelector('img, video'); }
+
+  // cadrage : photo entière, remplir l'écran, ou automatique (recadre seulement si on perd peu)
+  function applyFit(el, it, layer) {
+    var w = el.naturalWidth || el.videoWidth, h = el.naturalHeight || el.videoHeight;
+    var W = document.body.clientWidth, H = document.body.clientHeight, fit = config.fit || 'contain';
+    var cover = fit === 'cover';
+    if (fit === 'auto' && w && h && W && H) {
+      var r = (w / h) / (W / H), loss = 1 - Math.min(r, 1 / r); // part de la photo coupée en remplissant l'écran
+      cover = loss <= (config.cropMax == null ? 25 : config.cropMax) / 100;
+    }
+    el.style.objectFit = cover ? 'cover' : 'contain';
+    el.style.objectPosition = it && it.focus ? it.focus[0] + '% ' + it.focus[1] + '%' : '50% 50%';
+    var bg = layer.querySelector('.bg');
+    if (!cover && config.fill === 'blur' && el.tagName === 'IMG') {
+      if (!bg) { bg = document.createElement('div'); bg.className = 'bg'; layer.insertBefore(bg, layer.firstChild); }
+      bg.style.backgroundImage = 'url("' + el.src + '")';
+    } else if (bg) bg.parentNode.removeChild(bg);
+  }
+
   function swap(el, it) {
     var back = layers[1 - front], old = layers[front];
     if (el.parentNode !== back) { back.innerHTML = ''; back.appendChild(el); }
+    else { var ob = back.querySelector('.bg'); if (ob) ob.parentNode.removeChild(ob); }
+    applyFit(el, it, back);
     setCaption(back, it);
     if (el.tagName === 'VIDEO') startVideo(el);
     back.classList.add('on');
@@ -497,7 +525,7 @@
     front = 1 - front;
     setTimeout(function () { // libère la mémoire de l'ancien média
       if (old.classList.contains('on')) return;
-      var m = old.firstChild;
+      var m = media(old);
       if (m && m.tagName === 'VIDEO') { m.pause(); m.removeAttribute('src'); m.load(); }
       old.innerHTML = '';
     }, 1500);
@@ -572,7 +600,7 @@
     document.body.classList.remove('night-' + nightMode);
     nightMode = mode;
     if (mode) document.body.classList.add('night-' + mode);
-    var cur = layers[front].firstChild;
+    var cur = media(layers[front]);
     if (paused()) { clearTimeout(timer); if (cur && cur.tagName === 'VIDEO') cur.pause(); }
     else if (wasPaused) { if (cur && cur.tagName === 'VIDEO') cur.play(); else next(); }
   }
@@ -584,6 +612,27 @@
     var dx = Math.max(0, (W - box.offsetWidth) / 2 - 10), dy = Math.max(0, (H - box.offsetHeight) / 2 - 10);
     var x = Math.round((Math.random() * 2 - 1) * dx), y = Math.round((Math.random() * 2 - 1) * dy);
     box.style.webkitTransform = box.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+  }
+
+  // ---------- disposition personnalisée (éditeur de l'admin) : chaque bloc placé en % de l'écran
+  function applyCustomLayout() {
+    var st = $('customLayout'), L = config.layout === 'custom' && config.layoutCustom;
+    document.body.classList.toggle('layout-custom', !!L);
+    if (!L) { if (st) st.textContent = ''; return; }
+    if (!st) { st = document.createElement('style'); st.id = 'customLayout'; document.head.appendChild(st); }
+    var css = '', top = false, bottom = false;
+    [['clock', '#widget'], ['caption', '.layer .caption'], ['album', '.layer .album']].forEach(function (b) {
+      var p = L[b[0]];
+      if (!p) return;
+      var align = p.x < 34 ? 'left' : p.x > 66 ? 'right' : 'center';
+      if (p.y < 45) top = true; else bottom = true;
+      css += 'body.layout-custom ' + b[1] + ' { left: ' + p.x + '%; top: ' + p.y + '%; right: auto; bottom: auto; max-width: 70%;' +
+        ' text-align: ' + align + '; -webkit-transform: translate(-' + p.x + '%, -' + p.y + '%); transform: translate(-' + p.x + '%, -' + p.y + '%);' +
+        ' --ts: calc(' + p.s + ' * var(--tsg, 1)); }\n';
+    });
+    css += 'body.layout-custom .layer::before { display: ' + (top ? 'block' : 'none') + '; height: 30%; }\n';
+    css += 'body.layout-custom .layer::after { display: ' + (bottom ? 'block' : 'none') + '; }\n';
+    st.textContent = css;
   }
 
   // ---------- orientation : « auto » suit l'appareil ; sinon on tourne l'affichage si besoin
@@ -685,7 +734,9 @@
   if (!PREVIEW) keepAwake();
   // en pivotant l'appareil, la taille d'affichage change : on la signale au serveur
   var rT; window.addEventListener('resize', function () {
-    applyOrientation(); clearTimeout(rT); rT = setTimeout(function () { if (deviceId) poll(); }, 1500); });
+    applyOrientation();
+    var cm = media(layers[front]);
+    if (cm && config && order[pos]) applyFit(cm, itemFor(order[pos]), layers[front]); clearTimeout(rT); rT = setTimeout(function () { if (deviceId) poll(); }, 1500); });
   start();
 })();
 </script>

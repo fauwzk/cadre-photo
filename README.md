@@ -141,3 +141,18 @@ Tout reste sur votre serveur. Seules ces requêtes sortent vers Internet :
 - les coordonnées des photos, arrondies à environ 1 km, vers OpenStreetMap pour trouver le nom des lieux (désactivable) ;
 - la ville choisie pour la météo, vers Open-Meteo ;
 - les albums partagés iCloud que vous avez importés.
+
+## Cadrage et disposition
+
+**Cadrage** (par appareil, avec un bouton « Appliquer ce cadrage à tous les appareils ») :
+- *Automatique* : la photo remplit l'écran si on n'en coupe pas plus que le pourcentage choisi (25 % par défaut), sinon elle reste entière.
+- *Photo entière* ou *Remplir l'écran*.
+- Bandes autour d'une photo entière : noires ou **photo floutée** (plus de barres noires).
+
+**Point à garder** (pour toutes les photos, tous appareils) : bouton 🎯 sur une photo dans l'onglet Albums, puis touchez
+ce qui compte (un visage…). Quand la photo est recadrée, cette zone reste visible. Aperçus paysage et portrait inclus.
+
+**Éditeur de disposition** (bouton « ✏️ Éditeur de disposition… » sur chaque appareil) : faites glisser l'heure,
+la date/le lieu de la photo et le nom de l'album sur un aperçu à la taille de l'écran de l'appareil, réglez la taille de
+chaque bloc, positions rapides et aimant au centre. Enregistrer passe l'appareil en disposition « Personnalisée ».
+

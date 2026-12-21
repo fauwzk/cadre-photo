@@ -64,10 +64,13 @@ DEFAULT_DEVICE = {
     "showAlbumName": True, # nom de l'album affiché — si plusieurs albums
     "font": "system",      # system, serif, rounded, mono, condensed, script
     "textSize": "m",       # s, m, l, xl
-    "layout": "classic",   # classic, mirror, top, center, minimal
+    "layout": "classic",   # classic, mirror, top, center, minimal, custom
+    "layoutCustom": None,  # disposition personnalisée : {"clock"|"caption"|"album": {"x": %, "y": %, "s": taille}}
     "orientation": "auto", # auto = suit l'appareil ; portrait, portrait2, landscape, landscape2 = forcé (2 = sens inverse)
     "showVideos": True,    # afficher les vidéos des albums choisis
-    "fit": "contain",      # contain = photo entière, cover = remplit l'écran
+    "fit": "contain",      # contain = photo entière, cover = remplit l'écran, auto = recadre si peu de perte
+    "cropMax": 25,         # mode auto : part maximale de la photo coupée (%)
+    "fill": "black",       # bandes autour d'une photo entière : black, blur (photo floutée)
     "showClock": False,    # heure + date de l'appareil
     "showCaption": True,   # date et lieu de chaque photo
     "weatherPlace": "",    # ville pour la météo (vide = pas de météo)
@@ -306,6 +309,7 @@ def get_meta():
             _meta = {}
         _meta.setdefault("files", {})
         _meta.setdefault("places", {})
+        _meta.setdefault("focus", {})  # "album/fichier" -> [x %, y %] : point à garder quand la photo est recadrée
     return _meta
 
 
@@ -338,6 +342,8 @@ def file_meta(album, fname, path):
             meta["files"][key] = info
             meta["_dirty"] = True
         out = {"date": info.get("date")}
+        if key in meta["focus"]:
+            out["focus"] = meta["focus"][key]
         if "lat" in info:
             pk = place_key(info["lat"], info["lon"])
             out["place"] = meta["places"].get(pk)
@@ -631,6 +637,18 @@ class Handler(BaseHTTPRequestHandler):
             return
         if len(segs) == 3 and segs[:2] == ["api", "devices"]:
             return self.api_update_device(segs[2], self.read_json())
+        if len(segs) == 5 and segs[:2] == ["api", "media"] and segs[4] == "focus":
+            b = self.read_json()
+            key = safe_name(segs[2]) + "/" + safe_name(segs[3])
+            with meta_lock:
+                meta = get_meta()
+                if b.get("x") is None:
+                    meta["focus"].pop(key, None)
+                else:
+                    meta["focus"][key] = [max(0, min(100, round(float(b["x"]), 1))), max(0, min(100, round(float(b["y"]), 1)))]
+                meta["_dirty"] = True
+            flush_meta()
+            return self.send_json({"ok": True})
         if len(segs) == 3 and segs[:2] == ["api", "icloud"]:
             b = self.read_json()
             ok = SYNC.configure(safe_name(segs[2]), b.get("mode"), b.get("videos", True) is not False,
@@ -785,6 +803,12 @@ class Handler(BaseHTTPRequestHandler):
         os.rename(po, pn)
         old_s = safe_name(old)
         SYNC.rename(old_s, new)
+        with meta_lock:  # les points d'intérêt suivent l'album renommé
+            meta = get_meta()
+            for k in [k for k in meta["focus"] if k.startswith(old_s + "/")]:
+                meta["focus"][new + k[len(old_s):]] = meta["focus"].pop(k)
+            meta["_dirty"] = True
+        flush_meta()
         with lock:
             data = load_data()
             for d in data["devices"].values():
@@ -846,7 +870,9 @@ class Handler(BaseHTTPRequestHandler):
                     elif k == "textSize":
                         v = v if v in ("s", "m", "l", "xl") else "m"
                     elif k == "layout":
-                        v = v if v in ("classic", "mirror", "top", "center", "minimal") else "classic"
+                        v = v if v in ("classic", "mirror", "top", "center", "minimal", "custom") else "classic"
+                    elif k == "layoutCustom":
+                        v = clean_layout(v)
                     elif k == "font":
                         v = v if v in ("system", "serif", "rounded", "mono", "condensed", "script") else "system"
                     elif k == "orientation":
@@ -861,6 +887,12 @@ class Handler(BaseHTTPRequestHandler):
                         v = max(10, min(100, int(v or 60)))
                     elif k == "notifyDuration":
                         v = max(3, min(60, int(v or 8)))
+                    elif k == "fit":
+                        v = v if v in ("contain", "cover", "auto") else "contain"
+                    elif k == "fill":
+                        v = v if v in ("black", "blur") else "black"
+                    elif k == "cropMax":
+                        v = max(0, min(60, int(v if v is not None else 25)))
                     elif k == "nightClockLevel":
                         v = max(5, min(100, int(v or 55)))
                     elif isinstance(default, int):
@@ -959,7 +991,7 @@ class Handler(BaseHTTPRequestHandler):
                 for it in albums[name]["items"]:
                     if it["type"] == "video" and not cfg["showVideos"]:
                         continue
-                    items.append({"url": it["url"], "type": it["type"], "album": name, "date": it.get("date"),
+                    items.append({"url": it["url"], "type": it["type"], "album": name, "focus": it.get("focus"), "date": it.get("date"),
                                   "place": it.get("place"), "by": it.get("by"), "caption": it.get("caption")})
         if cfg["order"] in ("oldest", "newest"):  # par date de prise de vue (sans date : à la fin)
             dated = sorted((i for i in items if i["date"]), key=lambda i: i["date"], reverse=cfg["order"] == "newest")
@@ -972,6 +1004,23 @@ class Handler(BaseHTTPRequestHandler):
         payload["reload"] = reload_at.get(did, 0)
         payload["test"] = test_at.get(did, 0)
         self.send_json(payload)
+
+
+def clean_layout(v):
+    """Disposition personnalisée : position (en % de l'écran) et taille de chaque bloc."""
+    if not isinstance(v, dict):
+        return None
+    out = {}
+    for name in ("clock", "caption", "album"):
+        b = v.get(name)
+        if isinstance(b, dict):
+            try:
+                out[name] = {"x": max(0.0, min(100.0, round(float(b.get("x", 50)), 1))),
+                             "y": max(0.0, min(100.0, round(float(b.get("y", 50)), 1))),
+                             "s": max(0.5, min(2.5, round(float(b.get("s", 1)), 2)))}
+            except (TypeError, ValueError):
+                pass
+    return out or None
 
 
 def viewport(w, h):

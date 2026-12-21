@@ -54,8 +54,37 @@
   .tile img, .tile video { width: 100%; height: 100%; object-fit: cover; display: block; }
   .tile .badge { position: absolute; left: 6px; bottom: 6px; background: rgba(0,0,0,.6); color: #fff; font-size: 11px; padding: 2px 6px; border-radius: 4px; }
   .tile .del { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; padding: 0; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; border: 0; font-size: 16px; line-height: 30px; opacity: 0; transition: .15s; }
-  .tile:hover .del, .tile .del:focus { opacity: 1; }
-  @media (hover: none) { .tile .del { opacity: 1; } }
+  .tile .focus { position: absolute; top: 6px; left: 6px; width: 30px; height: 30px; padding: 0; border-radius: 50%; background: rgba(0,0,0,.55); border: 0; font-size: 15px; line-height: 30px; opacity: 0; transition: .15s; }
+  .tile .focus.set { opacity: 1; background: var(--accent); }
+  .tile:hover .del, .tile .del:focus, .tile:hover .focus, .tile .focus:focus { opacity: 1; }
+  @media (hover: none) { .tile .del, .tile .focus { opacity: 1; } }
+  .fc-box { width: min(900px, 94vw); }
+  .le-box { width: min(1100px, 96vw); max-height: 96vh; }
+  .le-wrap { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+  .le-stage { position: relative; background: #111 center / cover no-repeat; border-radius: 10px; overflow: hidden; flex: none;
+    color: #fff; user-select: none; touch-action: none; box-shadow: 0 6px 30px rgba(0,0,0,.35); }
+  .le-stage::before, .le-stage::after { content: ""; position: absolute; left: 0; right: 0; pointer-events: none; }
+  .le-stage::after { bottom: 0; height: 34%; background: linear-gradient(to top, rgba(0,0,0,.5), transparent); }
+  .le-stage::before { top: 0; height: 22%; background: linear-gradient(to bottom, rgba(0,0,0,.4), transparent); }
+  .le-guide { position: absolute; background: rgba(255,214,0,.85); pointer-events: none; display: none; z-index: 5; }
+  .le-guide.v { top: 0; bottom: 0; width: 1px; left: 50%; } .le-guide.h { left: 0; right: 0; height: 1px; top: 50%; }
+  .le-block { position: absolute; cursor: grab; padding: 4px 6px; border-radius: 6px; outline: 2px dashed rgba(255,255,255,.55);
+    text-shadow: 0 0 1px rgba(0,0,0,.9), 0 1px 3px rgba(0,0,0,.8), 0 2px 14px rgba(0,0,0,.7); white-space: nowrap; line-height: 1.25; z-index: 2; }
+  .le-block.sel { outline: 2px solid var(--accent); background: rgba(196,90,44,.18); }
+  .le-block.off { opacity: .35; }
+  .le-block:active { cursor: grabbing; }
+  .le-side { flex: 1 1 220px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; min-width: 220px; }
+  .le-side .blk { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
+  .le-side .blk.sel { border-color: var(--accent); background: #fbeee8; }
+  .le-side .pos { display: grid; grid-template-columns: repeat(3, 26px); gap: 3px; }
+  .le-side .pos button { width: 26px; height: 22px; padding: 0; font-size: 10px; }
+  .fc-main { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+  .fc-pic { position: relative; flex: 1 1 380px; cursor: crosshair; line-height: 0; }
+  .fc-pic img { width: 100%; max-height: 62vh; object-fit: contain; border-radius: 8px; background: #222; }
+  .fc-dot { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border: 3px solid #fff; border-radius: 50%;
+    box-shadow: 0 0 0 2px rgba(0,0,0,.6), inset 0 0 0 2px rgba(0,0,0,.4); pointer-events: none; }
+  .fc-side { display: flex; flex-direction: column; gap: 8px; font-size: 12px; color: var(--muted); }
+  .fc-prev { background-size: cover; border-radius: 6px; border: 1px solid var(--line); background-color: #222; }
   .empty { padding: 40px; text-align: center; color: var(--muted); }
 
   /* Appareils */
@@ -168,6 +197,38 @@
     <div class="devices" id="devices"></div>
   </section>
 </main>
+
+<div id="layoutDlg" class="modal hidden">
+  <div class="modal-box le-box">
+    <div class="row"><strong id="leTitle">Éditeur de disposition</strong>
+      <button type="button" id="leRotate">⟲ Pivoter</button></div>
+    <span class="muted" style="font-size:13px">Faites glisser l’heure, la date et le nom de l’album. Les repères jaunes aident à centrer.
+      Les blocs estompés sont masqués par les réglages de l’appareil.</span>
+    <div class="le-wrap">
+      <div class="le-stage" id="leStage"><div class="le-guide v" id="leGv"></div><div class="le-guide h" id="leGh"></div></div>
+      <div class="le-side" id="leSide"></div>
+    </div>
+    <div class="row" style="justify-content:flex-end">
+      <button type="button" id="leReset">Disposition classique</button>
+      <button type="button" id="leCancel">Annuler</button><button type="button" class="primary" id="leSave">Enregistrer</button></div>
+  </div>
+</div>
+
+<div id="focusDlg" class="modal hidden">
+  <div class="modal-box fc-box">
+    <div class="row"><strong>🎯 Point à garder au recadrage</strong></div>
+    <span class="muted" style="font-size:13px">Touchez ce qui compte sur la photo (un visage…). Quand la photo est recadrée pour remplir un écran,
+      cette zone reste visible. Valable pour tous les appareils.</span>
+    <div class="fc-main">
+      <div class="fc-pic" id="fcPic"><img id="fcImg" alt=""><div class="fc-dot" id="fcDot"></div></div>
+      <div class="fc-side">Écran paysage<div class="fc-prev" id="fcLand" style="width:200px;height:113px"></div>
+        Écran portrait<div class="fc-prev" id="fcPort" style="width:90px;height:160px"></div></div>
+    </div>
+    <div class="row" style="justify-content:flex-end">
+      <button type="button" id="fcReset">Centre (par défaut)</button>
+      <button type="button" id="fcCancel">Annuler</button><button type="button" class="primary" id="fcSave">Enregistrer</button></div>
+  </div>
+</div>
 
 <div id="preview" class="modal hidden">
   <div class="modal-box">
@@ -293,6 +354,7 @@ function renderAlbum() {
         ${it.type === 'video'
           ? `<video src="${esc(it.url)}#t=0.5" preload="metadata" muted playsinline></video><span class="badge">▶ ${esc(fmtDate(it.date) || 'vidéo')}</span>`
           : `<img src="${esc(it.url)}" loading="lazy" alt="">${it.date || it.place ? `<span class="badge date" title="${esc(it.place || '')}">${esc(fmtDate(it.date))}${it.place ? ' · ' + esc(it.place) : ''}${it.by ? ' · ' + esc(it.by) : ''}</span>` : ''}`}
+        ${it.type === 'video' ? '' : `<button class="focus ${it.focus ? 'set' : ''}" title="Point à garder quand la photo est recadrée" data-name="${esc(it.name)}">🎯</button>`}
         <button class="del" title="Supprimer" data-name="${esc(it.name)}">✕</button>
       </div>`).join('')}
     </div>
@@ -330,12 +392,158 @@ function renderAlbum() {
     try { const r = await api('POST', '/api/albums/' + encodeURIComponent(a.name), { name: n }); loadAlbums(r.name); }
     catch (e) { toast(e.message); }
   };
+  pane.querySelectorAll('.focus').forEach(b => b.onclick = () => {
+    const it = a.items.find(x => x.name === b.dataset.name);
+    openFocus(a.name, it);
+  });
   pane.querySelectorAll('.del').forEach(b => b.onclick = async () => {
     if (!confirm('Supprimer ce fichier ?')) return;
     await api('DELETE', `/api/media/${encodeURIComponent(a.name)}/${encodeURIComponent(b.dataset.name)}`);
     loadAlbums();
   });
 }
+
+// ---- éditeur de disposition interactif
+const LE_BLOCKS = { clock: 'Heure, date et météo', caption: 'Date et lieu de la photo', album: 'Nom de l’album' };
+const LE_PRESETS = { // positions approchées des dispositions prêtes à l'emploi
+  classic: { clock: { x: 96, y: 92, s: 1 }, caption: { x: 4, y: 94, s: 1 }, album: { x: 4, y: 6, s: 1 } },
+  mirror: { clock: { x: 4, y: 92, s: 1 }, caption: { x: 96, y: 94, s: 1 }, album: { x: 4, y: 6, s: 1 } },
+  top: { clock: { x: 96, y: 8, s: 1 }, caption: { x: 4, y: 94, s: 1 }, album: { x: 96, y: 94, s: 1 } },
+  center: { clock: { x: 50, y: 10, s: 1 }, caption: { x: 50, y: 94, s: 1 }, album: { x: 4, y: 6, s: 1 } },
+};
+LE_PRESETS.minimal = LE_PRESETS.classic;
+const LE_FONTS = { serif: '"New York", Georgia, serif', rounded: 'ui-rounded, "Arial Rounded MT Bold", sans-serif',
+  mono: 'ui-monospace, Menlo, Consolas, monospace', condensed: '"Roboto Condensed", "Arial Narrow", sans-serif-condensed, sans-serif',
+  script: '"Snell Roundhand", "Segoe Script", cursive' };
+let le = null;
+function openLayoutEditor(d, form) {
+  const vp = dims(d.viewport) || [1280, 800];
+  const L = JSON.parse(JSON.stringify(d.layoutCustom || LE_PRESETS[d.layout] || LE_PRESETS.classic));
+  Object.keys(LE_BLOCKS).forEach(k => L[k] = L[k] || LE_PRESETS.classic[k]);
+  const photo = albums.filter(a => d.albums.includes(a.name)).flatMap(a => a.items).find(i => i.type !== 'video');
+  le = { d, form, L, w: vp[0], h: vp[1], sel: 'clock', photo };
+  $('#leTitle').textContent = `Éditeur de disposition — ${d.name}`;
+  $('#layoutDlg').classList.remove('hidden');
+  drawLayout();
+}
+function leVisible(k) {
+  const f = le.form, nAlb = f.querySelectorAll('[name=album]:checked').length;
+  if (k === 'clock') return $('[name=showClock]', f).checked || !!$('[name=weatherPlace]', f).value.trim();
+  if (k === 'caption') return $('[name=showCaption]', f).checked;
+  return nAlb > 1 && $('[name=showAlbumName]', f).checked;
+}
+function drawLayout() {
+  const st = $('#leStage'), f = le.form;
+  const maxW = Math.min(760, window.innerWidth * .62), maxH = window.innerHeight * .62;
+  const sc = Math.min(maxW / le.w, maxH / le.h), W = Math.round(le.w * sc), H = Math.round(le.h * sc);
+  st.style.width = W + 'px'; st.style.height = H + 'px';
+  st.style.backgroundImage = le.photo ? `url("${le.photo.url}")` : '';
+  st.style.fontFamily = LE_FONTS[$('[name=font]', f).value] || '';
+  const vmin = Math.min(W, H) / 100, ts = { s: .8, m: 1, l: 1.25, xl: 1.55 }[$('[name=textSize]', f).value] || 1;
+  const now = new Date(), hh = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  const day = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const ph = le.photo || {}, album = (albums.find(a => d0(a)) || {}).name || 'Album';
+  function d0(a) { return le.d.albums.includes(a.name); }
+  const html = {
+    clock: s => `<div style="font-size:${9 * vmin * ts * s}px;font-weight:300;line-height:1">${hh}</div>
+      <div style="font-size:${3 * vmin * ts * s}px">${day.charAt(0).toUpperCase() + day.slice(1)}</div>
+      ${$('[name=weatherPlace]', f).value.trim() ? `<div style="font-size:${3 * vmin * ts * s}px">☀️ <b style="font-weight:400;font-size:1.4em">12°</b> ${esc($('[name=weatherPlace]', f).value)}</div>` : ''}`,
+    caption: s => `<div style="font-size:${3.1 * vmin * ts * s}px">${esc(fmtDate(ph.date) || '12/08/2024')}</div>
+      <div style="font-size:${2.7 * vmin * ts * s}px">📍 ${esc(ph.place || 'Lieu de la photo')}</div>`,
+    album: s => `<div style="font-size:${3.2 * vmin * ts * s}px">📁 ${esc(album)}</div>`,
+  };
+  st.querySelectorAll('.le-block').forEach(b => b.remove());
+  Object.keys(LE_BLOCKS).forEach(k => {
+    const p = le.L[k], b = document.createElement('div');
+    b.className = 'le-block' + (le.sel === k ? ' sel' : '') + (leVisible(k) ? '' : ' off');
+    b.dataset.k = k;
+    b.innerHTML = html[k](p.s);
+    b.style.left = p.x + '%'; b.style.top = p.y + '%';
+    b.style.transform = `translate(-${p.x}%, -${p.y}%)`;
+    b.style.textAlign = p.x < 34 ? 'left' : p.x > 66 ? 'right' : 'center';
+    b.onpointerdown = e => startDrag(e, k, b);
+    st.appendChild(b);
+  });
+  // panneau : taille et positions rapides du bloc choisi
+  $('#leSide').innerHTML = Object.keys(LE_BLOCKS).map(k => `
+    <div class="blk ${le.sel === k ? 'sel' : ''}" data-k="${k}"><b>${LE_BLOCKS[k]}</b>${leVisible(k) ? '' : '<span class="muted">masqué sur l’appareil</span>'}
+      ${le.sel === k ? `<label>Taille : <b>${Math.round(le.L[k].s * 100)} %</b>
+        <input type="range" min="50" max="250" step="10" value="${Math.round(le.L[k].s * 100)}" data-size></label>
+        <span class="muted">Position rapide</span>
+        <div class="pos">${[[4, 6], [50, 6], [96, 6], [4, 50], [50, 50], [96, 50], [4, 94], [50, 94], [96, 94]].map(([x, y]) =>
+          `<button type="button" data-x="${x}" data-y="${y}">${x === 50 && y === 50 ? '●' : '·'}</button>`).join('')}</div>` : ''}
+    </div>`).join('');
+  $('#leSide').querySelectorAll('.blk').forEach(el => el.onclick = e => { if (le.sel !== el.dataset.k) { le.sel = el.dataset.k; drawLayout(); } });
+  const sz = $('#leSide [data-size]');
+  if (sz) sz.oninput = e => { le.L[le.sel].s = e.target.value / 100; drawLayout(); $('#leSide [data-size]').focus(); };
+  $('#leSide').querySelectorAll('.pos button').forEach(bt => bt.onclick = () => {
+    le.L[le.sel].x = +bt.dataset.x; le.L[le.sel].y = +bt.dataset.y; drawLayout();
+  });
+}
+function startDrag(e, k, el) {
+  e.preventDefault();
+  le.sel = k;
+  const st = $('#leStage'), r = st.getBoundingClientRect(), p = le.L[k];
+  const dx = e.clientX - (r.left + r.width * p.x / 100), dy = e.clientY - (r.top + r.height * p.y / 100);
+  el.setPointerCapture(e.pointerId);
+  document.querySelectorAll('.le-block').forEach(b => b.classList.toggle('sel', b === el));
+  el.onpointermove = ev => {
+    let x = (ev.clientX - dx - r.left) / r.width * 100, y = (ev.clientY - dy - r.top) / r.height * 100;
+    x = Math.max(0, Math.min(100, x)); y = Math.max(0, Math.min(100, y));
+    const snapX = Math.abs(x - 50) < 2.5, snapY = Math.abs(y - 50) < 2.5; // aimant au centre
+    if (snapX) x = 50; if (snapY) y = 50;
+    $('#leGv').style.display = snapX ? 'block' : 'none'; $('#leGh').style.display = snapY ? 'block' : 'none';
+    p.x = Math.round(x * 10) / 10; p.y = Math.round(y * 10) / 10;
+    el.style.left = p.x + '%'; el.style.top = p.y + '%';
+    el.style.transform = `translate(-${p.x}%, -${p.y}%)`;
+    el.style.textAlign = p.x < 34 ? 'left' : p.x > 66 ? 'right' : 'center';
+  };
+  el.onpointerup = () => { el.onpointermove = null; $('#leGv').style.display = $('#leGh').style.display = 'none'; drawLayout(); };
+}
+$('#leRotate').onclick = () => { [le.w, le.h] = [le.h, le.w]; drawLayout(); };
+$('#leReset').onclick = () => { le.L = JSON.parse(JSON.stringify(LE_PRESETS.classic)); drawLayout(); };
+$('#leCancel').onclick = () => { le = null; $('#layoutDlg').classList.add('hidden'); };
+$('#leSave').onclick = async () => {
+  try {
+    await api('PUT', '/api/devices/' + encodeURIComponent(le.d.id), { layout: 'custom', layoutCustom: le.L });
+    le = null; $('#layoutDlg').classList.add('hidden');
+    toast('Disposition enregistrée : appliquée sous 30 s'); loadDevices();
+  } catch (e) { alert(e.message); }
+};
+
+// ---- point d'intérêt d'une photo (recadrage)
+let fc = null;
+function openFocus(album, it) {
+  fc = { album, name: it.name, x: it.focus ? it.focus[0] : 50, y: it.focus ? it.focus[1] : 50 };
+  $('#fcImg').src = it.url;
+  ['#fcLand', '#fcPort'].forEach(s => $(s).style.backgroundImage = `url("${it.url}")`);
+  drawFocus();
+  $('#focusDlg').classList.remove('hidden');
+}
+function drawFocus() {
+  const img = $('#fcImg'), box = $('#fcPic').getBoundingClientRect();
+  // position réelle de l'image affichée (object-fit: contain)
+  const iw = img.naturalWidth || 1, ih = img.naturalHeight || 1, bw = img.clientWidth, bh = img.clientHeight;
+  const sc = Math.min(bw / iw, bh / ih), dw = iw * sc, dh = ih * sc, ox = (bw - dw) / 2, oy = (bh - dh) / 2;
+  $('#fcDot').style.left = (ox + dw * fc.x / 100) + 'px';
+  $('#fcDot').style.top = (oy + dh * fc.y / 100) + 'px';
+  ['#fcLand', '#fcPort'].forEach(s => $(s).style.backgroundPosition = `${fc.x}% ${fc.y}%`);
+  fc.geom = { ox, oy, dw, dh };
+}
+$('#fcImg').onload = () => fc && drawFocus();
+$('#fcPic').onclick = e => {
+  const r = $('#fcImg').getBoundingClientRect(), g = fc.geom;
+  fc.x = Math.max(0, Math.min(100, (e.clientX - r.left - g.ox) / g.dw * 100));
+  fc.y = Math.max(0, Math.min(100, (e.clientY - r.top - g.oy) / g.dh * 100));
+  drawFocus();
+};
+$('#fcReset').onclick = () => { fc.x = fc.y = 50; fc.reset = true; drawFocus(); };
+$('#fcCancel').onclick = () => { fc = null; $('#focusDlg').classList.add('hidden'); };
+$('#fcSave').onclick = async () => {
+  const body = fc.reset && fc.x === 50 && fc.y === 50 ? { x: null } : { x: fc.x, y: fc.y };
+  await api('PUT', `/api/media/${encodeURIComponent(fc.album)}/${encodeURIComponent(fc.name)}/focus`, body);
+  fc = null; $('#focusDlg').classList.add('hidden'); toast('Point enregistré'); loadAlbums();
+};
 
 // ---- import d'un album iCloud
 $('#icloudImport').onclick = () => {
@@ -533,8 +741,15 @@ async function loadDevices() {
           <select name="iunit">${[[1, 'secondes'], [60, 'minutes'], [3600, 'heures']].map(([n, l]) =>
             `<option value="${n}" ${splitInterval(d.interval)[1] === n ? 'selected' : ''}>${l}</option>`).join('')}</select></span></label>
         <label>Cadrage<select name="fit">
+          <option value="auto" ${d.fit === 'auto' ? 'selected' : ''}>Automatique</option>
           <option value="contain" ${d.fit === 'contain' ? 'selected' : ''}>Photo entière</option>
           <option value="cover" ${d.fit === 'cover' ? 'selected' : ''}>Remplir l’écran</option></select></label>
+        <label class="fitauto">Recadrer jusqu’à <b class="cropval">${d.cropMax ?? 25} %</b> de la photo
+          <input type="range" name="cropMax" min="0" max="60" step="5" value="${d.cropMax ?? 25}"></label>
+        <label class="fitfill">Bandes autour de la photo<select name="fill">
+          <option value="black" ${d.fill !== 'blur' ? 'selected' : ''}>Noires</option>
+          <option value="blur" ${d.fill === 'blur' ? 'selected' : ''}>Photo floutée</option></select></label>
+        <div class="full fitall"><button type="button" data-act="fitall">Appliquer ce cadrage à tous les appareils</button></div>
         <label>Ordre des photos<select name="order">
           <option value="random" ${d.order === 'random' ? 'selected' : ''}>Aléatoire</option>
           <option value="oldest" ${d.order === 'oldest' ? 'selected' : ''}>Plus anciennes d’abord</option>
@@ -550,8 +765,9 @@ async function loadDevices() {
             `<option value="${v}" ${(d.textSize || 'm') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <label>Disposition<select name="layout">${[['classic', 'Classique'],
             ['mirror', 'Inversée'], ['top', 'Heure en haut'],
-            ['center', 'Centrée'], ['minimal', 'Minimale (heure seule)']].map(([v, l]) =>
+            ['center', 'Centrée'], ['minimal', 'Minimale (heure seule)'], ['custom', 'Personnalisée (éditeur)']].map(([v, l]) =>
             `<option value="${v}" ${(d.layout || 'classic') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <div class="full"><button type="button" data-act="layoutedit">✏️ Éditeur de disposition…</button></div>
         <label>Orientation<select name="orientation">${[['auto', 'Automatique (suit l’appareil)'], ['landscape', 'Paysage'],
             ['landscape2', 'Paysage, sens inverse'], ['portrait', 'Portrait'], ['portrait2', 'Portrait, sens inverse']].map(([v, l]) =>
             `<option value="${v}" ${(d.orientation || 'auto') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -607,6 +823,21 @@ async function loadDevices() {
     </form>`).join('');
 
   box.querySelectorAll('form.dev').forEach(f => {
+    $('[data-act=layoutedit]', f).onclick = () => openLayoutEditor(devs.find(x => x.id === f.dataset.id), f);
+    // cadrage : réglages utiles selon le mode
+    const fitUi = () => {
+      const m = $('[name=fit]', f).value;
+      $('.fitauto', f).style.display = m === 'auto' ? '' : 'none';
+      $('.fitfill', f).style.display = m === 'cover' ? 'none' : '';
+    };
+    $('[name=fit]', f).addEventListener('change', fitUi); fitUi();
+    $('[name=cropMax]', f).oninput = e => $('.cropval', f).textContent = e.target.value + ' %';
+    $('[data-act=fitall]', f).onclick = async () => {
+      const body = { fit: $('[name=fit]', f).value, cropMax: +$('[name=cropMax]', f).value, fill: $('[name=fill]', f).value };
+      if (!confirm('Appliquer ce cadrage à tous les appareils ?')) return;
+      await Promise.all(devs.map(x => api('PUT', '/api/devices/' + encodeURIComponent(x.id), body)));
+      toast(`Cadrage appliqué à ${devs.length} appareil(s)`); loadDevices();
+    };
     // « album par album » et nom d'album : grisés tant qu'un seul album est coché
     const multi = () => {
       const n = f.querySelectorAll('[name=album]:checked').length;
@@ -636,7 +867,7 @@ async function loadDevices() {
       try {
         const r = await api('PUT', '/api/devices/' + f.dataset.id, {
           name: fd.get('name'), albums: fd.getAll('album'), interval: Math.max(3, Math.min(86400, Math.round(+fd.get('ivalue') * +fd.get('iunit')))),
-          fit: fd.get('fit'), order: fd.get('order'), byAlbum: $('[name=byAlbum]', f).checked, showAlbumName: $('[name=showAlbumName]', f).checked, font: fd.get('font'), textSize: fd.get('textSize'), layout: fd.get('layout'), orientation: fd.get('orientation'), showVideos: fd.has('showVideos'), showCaption: fd.has('showCaption'),
+          fit: fd.get('fit'), cropMax: +fd.get('cropMax'), fill: fd.get('fill'), order: fd.get('order'), byAlbum: $('[name=byAlbum]', f).checked, showAlbumName: $('[name=showAlbumName]', f).checked, font: fd.get('font'), textSize: fd.get('textSize'), layout: fd.get('layout'), orientation: fd.get('orientation'), showVideos: fd.has('showVideos'), showCaption: fd.has('showCaption'),
           videoSound: fd.get('videoSound'), notifyNew: fd.has('notifyNew'), notifySound: $('[name=notifySound]', f).checked,
           notifySettings: fd.has('notifySettings'), notifyTone: $('[name=notifyTone]', f).value, notifyVolume: +$('[name=notifyVolume]', f).value, notifyDuration: +fd.get('notifyDuration'), showClock: fd.has('showClock'), weatherPlace: fd.get('weatherPlace'),
           nightEnabled: fd.has('nightEnabled'), sleepStart: fd.get('sleepStart'), sleepEnd: fd.get('sleepEnd'),
